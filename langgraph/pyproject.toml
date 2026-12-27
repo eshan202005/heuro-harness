@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "heuro-agent-graph"
+version = "0.1.0"
+description = "Heuro operations graph orchestration"
+requires-python = ">=3.11"
+dependencies = ["langgraph>=1.2.11,<2", "pydantic>=2.13.5,<3", "python-dotenv>=1.2.3,<2", "langsmith>=0.14.9,<1"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["heuro_graph*"]

@@ -1,0 +1,61 @@
+# Secrets and environment configuration
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# JavaScript dependencies, generated builds, caches
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+*.tsbuildinfo
+.npm/
+
+# Python environments, bytecode, package output, caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+htmlcov/
+.coverage
+.coverage.*
+
+# Local state, graph checkpoints, and private user uploads
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+checkpoints/
+vector_db/
+chroma_db/
+uploads/
+
+# Logs, temporary files, local tools
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+.codex/
+.agents/
+tmp/
+temp/
