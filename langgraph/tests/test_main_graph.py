@@ -1,6 +1,12 @@
 """Small wiring checks; fake functions only, no real agents/model calls."""
 
 import asyncio
+import os
+
+# Test configuration only: no real credentials, model calls, or tracing.
+os.environ["OPENAI_API_KEY"] = "test-not-a-real-key"
+os.environ["LANGSMITH_TRACING"] = "false"
+os.environ["LANGCHAIN_TRACING_V2"] = "false"
 import unittest
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -8,12 +14,15 @@ import importlib
 from unittest.mock import patch
 from heuro_graph import nodes
 from heuro_graph import main_graph as graph_module
+supervisor_module = importlib.import_module("heuro_graph.supervisor")
 
 
 def build_test_graph(supervisor, feedback_graph, sales_graph, marketing_graph, checkpointer=None):
     # Only tests inject fake workers. The application builds its graph directly.
-    with patch.multiple(nodes, supervisor=supervisor, feedback_agent=feedback_graph,
-                        sales_agent=sales_graph, marketing_agent=marketing_graph):
+    with patch.object(supervisor_module, "supervisor", supervisor), patch.multiple(
+        nodes, feedback_agent=feedback_graph,
+        sales_agent=sales_graph, marketing_agent=marketing_graph
+    ):
         importlib.reload(graph_module)
         compiled = graph_module.builder.compile(checkpointer=checkpointer)
     importlib.reload(graph_module)

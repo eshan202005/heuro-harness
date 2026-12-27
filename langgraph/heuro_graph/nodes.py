@@ -7,10 +7,6 @@ pretend to be LLM agents. We'll replace them with the real subgraphs next.
 from heuro_graph.state import HeuroState
 
 
-def supervisor(state: HeuroState):
-    raise NotImplementedError("Next step: implement the supervisor LLM.")
-
-
 def feedback_agent(state: HeuroState):
     raise NotImplementedError("Feedback tools and subgraph are not built yet.")
 

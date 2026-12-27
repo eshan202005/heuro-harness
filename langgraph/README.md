@@ -24,18 +24,20 @@ START -> supervisor
 
 - `heuro_graph/main_graph.py`: direct graph wiring, routing, and result collection.
 - `heuro_graph/state.py`: separate `feedback_answer`, `sales_answer`, `marketing_answer` dictionaries, messages, and routing fields.
-- `heuro_graph/nodes.py`: clearly unimplemented connection points for the future supervisor and specialists. These raise `NotImplementedError`; no live agents or model calls exist yet.
+- `heuro_graph/supervisor.py`: GPT-6 Luna configuration, routing prompt, structured decision, and the supervisor node.
+- `heuro_graph/nodes.py`: specialist connection points that still raise `NotImplementedError`.
+- `tests/test_supervisor.py`: mocked routing-contract checks; no API calls.
 - `tests/test_main_graph.py`: wiring tests replacing connection points with explicit fake workers.
 
 The nodes use normal `def` functions for now. LangGraph can execute independent synchronous nodes concurrently. Async functions will become useful during FastAPI/model streaming integration; we do not need to convert everything before building the prototype. The asynchronous functions in tests exercise parallel execution; they are not the application implementation.
 
-The supervisor will return `next_agents`, for example `["feedback"]` or `["feedback", "sales"]`. Each agent writes its own answer field. The final collection node will later be replaced/extended with a finalizer LLM. This version does not schedule dependent tasks yet.
+The supervisor returns `next_agents`, for example `["feedback"]` or `["feedback", "sales"]`. Each agent writes its own answer field. The final collection node will later be replaced/extended with a finalizer LLM. This version does not schedule dependent tasks yet.
 
 There is no reset node. Prior answers remain in checkpointed state when a checkpointer is used. The result collector uses only `next_agents` from the current supervisor decision; unselected older answers are not returned as current results. A future finalizer can use relevant conversation messages for follow-ups while keeping fresh results separate from history. Checkpointing stores state; it does not automatically inject all stored information into an LLM prompt. The compiled graph currently has no persistent checkpointer. We'll connect SQLite/Postgres at the compile line later; the tests use in-memory checkpoints only.
 
 ## Configuration
 
-The project-root `.env` is local-only configuration and may contain credentials. `.env.example` is the shareable template. No model has been selected and no model calls are implemented in this scaffold. The root `.gitignore` excludes `.env`. The real supervisor implementation will load this configuration when added. No backend secrets belong in frontend code.
+The project-root `.env` is local-only configuration and may contain credentials. `.env.example` is the shareable template. The supervisor uses `gpt-6-luna`, defined directly in `supervisor.py`, with the Responses API and no reasoning effort. It reads `OPENAI_API_KEY` from the environment or root `.env`. Importing the real graph requires an API key, while tests supply a dummy key and mock execution. No model name is needed in `.env`. The root `.gitignore` excludes `.env`. The supervisor loads this configuration directly, too, so it can be imported independently. No backend secrets belong in frontend code.
 
 The outer folder is named `langgraph`, but our package is `heuro_graph` to avoid shadowing the installed library. Do not add `__init__.py` to the outer folder.
 
@@ -53,8 +55,30 @@ Install into a chosen environment if dependencies are missing:
 python -m pip install -e .
 ```
 
-Next: build the supervisor LLM, then Feedback tools and its subgraph. Add Sales and Marketing one at a time, then review controls, dependency planning, evidence checks, disk persistence, and the backend connection.
+Next: build Feedback tools and its subgraph. Add Sales and Marketing one at a time, then review controls, dependency planning, evidence checks, disk persistence, and the backend connection.
 
 Configuration update: `main_graph.py` explicitly loads the project-root `.env`. Model names will be defined in agent/graph files. `.env.example` uses current LangSmith agent/environment addressing, which requires LangSmith >=0.14.9; the previously installed SDK was 0.11.2. The dependency is declared for the project environment, but no global upgrade was performed. Actual `.env` keys were preserved. Register the external agent before enabling tracing, and do not combine agent addressing with `LANGSMITH_PROJECT`.
 
 Conversation input follows Ryujin: there is no separate `request` field. Supply new user messages through `messages`; the supervisor reads that conversation, and the finalizer will append the final assistant message. Example input: `{"messages": [{"role": "user", "content": "Analyze feedback"}]}`.
+
+## Supervisor examples
+
+```python
+from langchain_core.messages import HumanMessage
+from heuro_graph.supervisor import supervisor
+
+# A real API call when run with your key:
+decision = supervisor({"messages": [HumanMessage(content=
+    "Analyze feedback and prepare a follow-up for prospect L02.")]})
+print(decision)  # Expected shape: {"next_agents": ["feedback", "sales"]}
+```
+
+The model chooses the names; the existing main-graph router executes those nodes.
+The supervisor receives conversation history to understand follow-ups and does not
+append an assistant message or write specialist answers. The main-graph router removes duplicate names before running agents.
+Greetings/out-of-scope requests return an empty selection; the current collector then
+returns an empty response, until the finalizer is implemented. Specialist nodes remain
+unimplemented, so a full business request cannot complete through the graph yet.
+The mocked tests verify the routing contract and graph wiring, not live model quality.
+
+The supervisor follows Ryujin: `llm`, `SupervisorDecision`, `supervisor_llm`, and `supervisor(state)`. Custom validation, timeout/retry settings, and extra error handling are deferred. `AGENTS.md` records the user's preference to keep the prototype simple.

@@ -4,7 +4,7 @@ A work-in-progress business-operations assistant for the **Heuro Track 2 candida
 
 The goal is to help a reviewer analyze feedback and usage, prepare sales follow-ups and reviewed pipeline changes, and draft marketing claims with supporting evidence. The exercise uses fictional records. External sending, publication, filing, and financial commitments are outside scope.
 
-> **Current milestone:** a working React frontend preview and a simple, tested LangGraph scaffold. The frontend uses labeled sample responses. Real supervisor/specialist LLMs, data tools, FastAPI endpoints, and persistent graph checkpoints are not connected yet.
+> **Current milestone:** a working React frontend preview, a simple LangGraph scaffold, and a GPT-6 Luna routing supervisor. The frontend uses labeled sample responses. Specialist LLMs, data tools, FastAPI endpoints, and persistent graph checkpoints are not connected yet.
 
 ## Implemented so far
 
@@ -27,9 +27,11 @@ The goal is to help a reviewer analyze feedback and usage, prepare sales follow-
 - Conditional routing to one or more specialist nodes. Independent selected nodes run in parallel.
 - A result collector that exposes only the currently selected agents' outputs; older answers can remain in checkpointed state without being returned as fresh results.
 - Project-root `.env` loading using `python-dotenv`.
+- A separate GPT-6 Luna supervisor using structured output to choose valid specialist names from conversation history.
+- Mocked supervisor checks for conversation forwarding, empty selections, and rejecting unknown agents.
 - Three wiring tests using fake workers: single-agent routing, actual parallel fan-out/join, and excluding old outputs from a later turn.
 
-The functions in `nodes.py` deliberately raise `NotImplementedError`. They are connection points for the next implementation step, not working agents. The result collector is ordinary Python; a finalizer LLM is planned.
+The specialist functions in `nodes.py` deliberately raise `NotImplementedError`. They are connection points for the next implementation step, not working agents. The result collector is ordinary Python; a finalizer LLM is planned.
 
 ## Repository layout
 
@@ -49,7 +51,8 @@ heuro_harness/
 │   ├── heuro_graph/
 │   │   ├── main_graph.py      # Nodes, routing, and edges
 │   │   ├── state.py           # Shared conversation and agent-answer fields
-│   │   └── nodes.py           # Unimplemented supervisor/specialists
+│   │   ├── supervisor.py      # GPT-6 Luna routing node and model configuration
+│   │   └── nodes.py           # Unimplemented specialists
 │   ├── tests/test_main_graph.py
 │   └── pyproject.toml
 ├── .env.example               # Public template, no keys
@@ -89,7 +92,7 @@ python -m pip install -e .
 python -B -m unittest discover -s tests -v
 ```
 
-The tests use fake workers and an in-memory checkpointer; they do not call an LLM. Disable tracing when running these local wiring checks if you do not want test runs recorded. The graph scaffold can compile, but invoking the real supervisor currently stops with `NotImplementedError`.
+The tests use fake workers and an in-memory checkpointer; they do not call an LLM. Disable tracing when running these local wiring checks if you do not want test runs recorded. The real supervisor reads `OPENAI_API_KEY` and calls `gpt-6-luna` through the Responses API. The model name is defined directly in `supervisor.py`. Full graph requests still stop at unimplemented specialist nodes. An empty agent selection currently produces an empty response until the finalizer is added. Tests verify wiring and the mocked supervisor contract, not live model accuracy.
 
 The graph was tested with LangGraph 1.2.11, Pydantic 2.13.5, and python-dotenv 1.2.3. The supplied environment template describes current LangSmith agent/environment addressing, which requires LangSmith 0.14.9 or later. The earlier local SDK was 0.11.2; a dependency requirement is declared rather than silently upgrading global packages. Register the external agent in the appropriate LangSmith workspace before enabling tracing, and do not mix agent addressing with legacy project variables.
 
@@ -105,7 +108,7 @@ Browser chat persistence is also **not** server persistence. A disk-backed check
 
 ## Next steps
 
-1. Implement the supervisor's structured LLM routing decision.
+1. Evaluate the Luna supervisor on representative requests once specialists are available.
 2. Load the supplied fixture into a `files/` workspace and build direct Python read/lookup/calculation tools.
 3. Implement Feedback, then Sales, then Marketing subgraphs one at a time.
 4. Add the finalizer LLM, evidence validation, and reviewed local updates.

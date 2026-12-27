@@ -9,8 +9,8 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 from langgraph.graph import StateGraph, START, END
 
 from heuro_graph.state import HeuroState
+from heuro_graph.supervisor import supervisor
 from heuro_graph.nodes import (
-    supervisor,
     feedback_agent,
     sales_agent,
     marketing_agent,
