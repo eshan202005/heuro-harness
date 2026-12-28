@@ -11,13 +11,16 @@ llm = ChatOpenAI(model="gpt-6-luna", use_responses_api=True, reasoning_effort="n
 
 
 class SupervisorDecision(BaseModel):
+    # This is a list, so a request like “analyze feedback and draft a follow-up” can choose two agents.
     next_agents: list[AgentName]
 
 
+# Ask the model for the list in the exact format the router needs.
 supervisor_llm = llm.with_structured_output(SupervisorDecision)
 
 
 def supervisor(state: HeuroState):
+    # Include the conversation so the model can understand follow-ups like “make it shorter.”
     messages = [
         SystemMessage(content="""
 You are the routing supervisor of Heuro's business-operations assistant.
@@ -73,4 +76,5 @@ EXAMPLES
         *state["messages"],
     ]
     decision = supervisor_llm.invoke(messages)
+    # Save the choice in state. The main graph reads it and starts the selected branches.
     return {"next_agents": decision.next_agents}

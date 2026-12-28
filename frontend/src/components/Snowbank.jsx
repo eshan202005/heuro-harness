@@ -1,6 +1,29 @@
 import { useEffect, useRef } from 'react';
 import { makeSnowTexture, paintSnow, snowNoise } from './snowTerrain';
 
+// The peaks are lower in the center so there's a clear valley beneath the input.
+function drawMountains(context, width, height) {
+  const peaks = [[.01, .85], [.13, .63], [.29, .77], [.38, .51], [.52, .42],
+    [.66, .57], [.74, .77], [.88, .63], [1, .88]];
+  const span = Math.min(width * .19, height * 2.3);
+
+  for (const [position, size] of peaks) {
+    context.save();
+    context.translate(position * width, height);
+    context.scale(span, -height * size);
+    const shadow = context.createLinearGradient(0, 1, 0, .1);
+    shadow.addColorStop(0, '#334966');
+    shadow.addColorStop(1, '#192e4b');
+    context.fillStyle = shadow;
+    context.fill(new Path2D('M-1.5 0 L-.66 .49 -.5 .53 -.3 .74 -.22 .76 0 1 .14 .89 .2 .79 .35 .69 .46 .54 .65 .46 1.5 0Z'));
+    context.fillStyle = '#7793b424';
+    context.fill(new Path2D('M0 1 L.14 .89 .2 .79 .35 .69 .46 .54 .65 .46 1.5 0 .3 0 .15 .56 .09 .59Z'));
+    context.fillStyle = '#a4c1de38';
+    context.fill(new Path2D('M-.46 .57 L-.3 .74 -.22 .76 0 1 .14 .89 .2 .79 .35 .69 .46 .54 .24 .7 .25 .61 .11 .79 .09 .72 0 .96 -.09 .75 -.08 .83 -.29 .65 -.24 .73Z'));
+    context.restore();
+  }
+}
+
 function drawSnowman(context, x, y, scale, texture) {
   context.save();
   context.translate(x, y);
@@ -114,7 +137,7 @@ function drawPine(context, x, ground, size, seed) {
     context.quadraticCurveTo(right * .31, top + 19, -1, top);
     context.fill();
 
-    context.fillStyle = '#bdcfdb';
+    context.fillStyle = '#aac3d7';
     context.beginPath();
     context.moveTo(-1, top + 2);
     context.quadraticCurveTo(-left * .34, top + 17, -left * .9, top + 31);
@@ -173,6 +196,17 @@ function drawCabin(context, x, ground, scale) {
   context.quadraticCurveTo(-55, -44, -56, -49);
   context.fill();
 
+  // Warm lights follow the slope of the roof.
+  context.shadowColor = '#ffb15c';
+  context.shadowBlur = 6;
+  context.fillStyle = '#ffdc9c';
+  for (let x = -43; x < 51; x += 9) {
+    const y = -77 + Math.abs(x + 6) * (x < -6 ? .8 : .56);
+    context.beginPath();
+    context.arc(x, y, 1.35, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.shadowBlur = 0;
   context.fillStyle = '#2c262a';
   context.fillRect(15, -35, 15, 36);
   context.fillStyle = '#c99662';
@@ -191,7 +225,7 @@ function drawCabin(context, x, ground, scale) {
 }
 
 function drawTracks(context, width, ground, cabinX, cabinY, scale) {
-  const reach = Math.min(width * .19, 170);
+  const reach = Math.min(width * .2, 142 * scale);
   for (let step = 0; step < 10; step++) {
     const progress = (step + 1) / 11;
     const x = cabinX + 22 * scale - reach * progress ** 1.25;
@@ -220,52 +254,60 @@ export default function Snowbank() {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = Math.ceil(width / 6) + 1;
-      const hillHeight = Math.min(63, height * .54);
-      const ridge = (seed, depth, variation) => Array.from({ length: count }, (_, i) => {
-        const x = i / (count - 1);
-        const hills = snowNoise(x * 6.5 + seed) ** 2;
-        const uneven = snowNoise(x * 27 + seed + 90);
-        return hillHeight * (depth + hills * variation + uneven * .14);
+      drawMountains(context, width, height);
+      const count = Math.ceil(width / 5) + 1;
+      const ridge = (base, wave, seed) => Array.from({ length: count }, (_, i) => {
+        const t = i / (count - 1);
+        const hill = Math.cos((t * 2 - .15) * Math.PI) * .5 + .5;
+        const drifts = snowNoise(t * 7 + seed) + .16 * snowNoise(t * 32 + seed);
+        return height * (base + wave * hill + .075 * drifts);
       });
-
-      const distant = ridge(8, .45, 1.12);
-      const middle = ridge(24, .25, .88);
-      const foreground = ridge(51, .12, .62);
+      const distant = ridge(.17, .13, 8);
+      const middle = ridge(.1, .095, 24);
+      const foreground = ridge(.03, .055, 51);
       const groundAt = (layer, x) => height - layer[Math.round(x / width * (count - 1))];
 
-      context.globalAlpha = .52;
-      paintSnow(context, distant, width, height, texture, 1.25);
-      if (height >= 95) {
-        const scale = Math.min(1, width / 680);
-        const trees = [[.025, 72], [.12, 103], [.16, 77], [.2, 66], [.3, 58],
-          [.34, 43], [.62, 50], [.655, 58], [.87, 76], [.935, 118], [.97, 83], [.992, 63]];
-        context.globalAlpha = .76;
-        trees.forEach(([position, size], i) => {
-          const x = width * position;
-          const treeGround = groundAt(distant, x) + 10;
-          drawPine(context, x, treeGround, Math.min(size * scale, treeGround - 5), i * 7);
-        });
+      // A dark tree line behind the snow gives the clearing some depth.
+      context.fillStyle = '#142940';
+      context.beginPath();
+      context.moveTo(0, height);
+      for (let x = 0; x < width; x += 4) {
+        const y = groundAt(distant, x);
+        const tip = height * (.02 + .14 * snowNoise(x / 67) * snowNoise(x * .4));
+        context.lineTo(x, y + 2);
+        context.lineTo(x + 2, y - tip);
+        context.lineTo(x + 5, y + 2);
       }
-
-      context.globalAlpha = .78;
-      paintSnow(context, middle, width, height, texture, 1.12);
+      context.lineTo(width, height);
+      context.fill();
+      context.globalAlpha = .55;
+      paintSnow(context, distant, width, height, texture, 1.2);
       context.globalAlpha = 1;
-      if (height >= 95) {
-        const x = Math.min(111, width * .15);
-        const footY = groundAt(foreground, x) + 6;
-        const scale = Math.min(1.42, (footY - 5) / 108, width * .00215 + .05);
-        drawSnowman(context, x, footY, scale, texture);
 
-        const cabinScale = Math.min(1.04, width / 620);
-        const cabinX = width - Math.min(132, width * .17);
-        const cabinY = groundAt(foreground, cabinX);
-        drawCabin(context, cabinX, cabinY + 3, cabinScale);
-        paintSnow(context, foreground, width, height, texture);
-        drawTracks(context, width, height - 3, cabinX, cabinY, cabinScale);
-      } else {
-        paintSnow(context, foreground, width, height, texture);
+      const scale = Math.min(1.4, width / 635, height / 145);
+      const snowmanX = Math.min(width * .15, 122 * scale);
+      const cabinX = width - Math.min(width * .18, 150 * scale);
+      const trees = [[-85, 86], [74, 120], [112, 73], [147, 91], [205, 48], [226, 62]];
+      for (const [offset, size] of trees) {
+        const x = snowmanX + offset * scale;
+        const right = cabinX - offset * scale;
+        if (x > width * .46) continue;
+        const ground = groundAt(middle, x) + 4;
+        drawPine(context, x, ground, Math.min(ground - 4, size * scale), size);
+        const rightGround = groundAt(middle, right) + 4;
+        drawPine(context, right, rightGround, Math.min(rightGround - 4, (size - 9) * scale), size + 9);
       }
+      context.globalAlpha = .85;
+      paintSnow(context, middle, width, height, texture, 1.1);
+      context.globalAlpha = 1;
+
+      const cabinScale = scale * .88;
+      const cabinY = groundAt(middle, cabinX) + 3;
+      drawCabin(context, cabinX, cabinY, cabinScale);
+      const snowmanY = groundAt(foreground, snowmanX) - 2;
+      drawSnowman(context, snowmanX, snowmanY, scale * 1.08, texture);
+      paintSnow(context, foreground, width, height, texture);
+      drawTracks(context, width, height - 2, cabinX, cabinY, cabinScale);
     }
 
     draw();

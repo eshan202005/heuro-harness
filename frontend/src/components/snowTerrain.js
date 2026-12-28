@@ -24,7 +24,7 @@ export function makeSnowTexture(context) {
       pixels.data[i] = light ? 251 : 51;
       pixels.data[i + 1] = light ? 253 : 83;
       pixels.data[i + 2] = light ? 255 : 114;
-      pixels.data[i + 3] = light ? 25 + crystal * 60 : 5 + frost * 45;
+      pixels.data[i + 3] = light ? 10 + crystal * 36 : 4 + frost * 25;
     }
   }
   grain.putImageData(pixels, 0, 0);
@@ -56,10 +56,10 @@ export function paintSnow(context, depths, width, baseline, texture, shade = 1) 
   const slope = depths.map((depth, i) => ridge[i] + depth * (.3 + .28 * snowNoise(i / 12 + 198)));
   const silhouette = snowShape(ridge, width, baseline);
   const crestY = baseline - Math.max(...depths);
-  const powder = context.createLinearGradient(0, crestY, width * .08, baseline);
+  const powder = context.createLinearGradient(0, crestY, 0, baseline);
   powder.addColorStop(0, '#fcfdff');
   powder.addColorStop(.52, '#e3eff7');
-  powder.addColorStop(1, '#a8bed0');
+  powder.addColorStop(1, '#a6c2de');
 
   context.save();
   context.shadowColor = 'rgba(3, 12, 26, .38)';
@@ -74,7 +74,7 @@ export function paintSnow(context, depths, width, baseline, texture, shade = 1) 
   const crust = context.createLinearGradient(0, crestY, 0, baseline);
   crust.addColorStop(0, 'rgba(91, 133, 165, .12)');
   crust.addColorStop(.62, `rgba(106, 147, 179, ${.31 * shade})`);
-  crust.addColorStop(1, `rgba(36, 67, 99, ${.52 * shade})`);
+  crust.addColorStop(1, `rgba(36, 67, 114, ${.4 * shade})`);
   context.fillStyle = crust;
   context.fill(snowShape(slope, width, baseline));
 

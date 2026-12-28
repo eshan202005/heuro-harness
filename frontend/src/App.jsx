@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, LoaderCircle, Plus, Snowflake } from 'lucide-react';
+import { ArrowUpRight, Check, LoaderCircle, Mail, Megaphone, MessageSquareText, Plus, Snowflake } from 'lucide-react';
 import Brand from './components/Brand';
 import Composer from './components/Composer';
 import Message from './components/Message';
+import ReviewCard from './components/ReviewCard';
+import Snowbank from './components/Snowbank';
 import Snowfall from './components/Snowfall';
 import { freshSession, useSession } from './hooks/useSession';
-import { createDemoResponse, planDemo, suggestions, waitForDemo } from './services/demo';
+import { loadThread, sendMessage, submitReview } from './services/api';
 
+const suggestions = [
+  { label: 'Analyze feedback', prompt: 'Analyze the feedback and usage. Suggest a priority and a measurable experiment.' },
+  { label: 'Draft a follow-up', prompt: 'Prepare a synthetic-data demo follow-up for L-02 and propose the next action.' },
+  { label: 'Write marketing copy', prompt: 'Draft a landing-page headline and three claims supported by our current company facts.' },
+];
+
+const taskIcons = [MessageSquareText, Mail, Megaphone];
 const today = new Date();
 const newYear = today.getFullYear() + (today.getMonth() >= 10 ? 1 : 0);
 
@@ -14,62 +23,185 @@ export default function App() {
   const [session, setSession, storageError] = useSession();
   const [input, setInput] = useState('');
   const [snow, setSnow] = useState(() => { try { return localStorage.getItem('heuro.snow') !== 'off'; } catch { return true; } });
-  const [activity, setActivity] = useState(null);
-  const [notice, setNotice] = useState('');
-  const controller = useRef(null);
+  const [thread, setThread] = useState({ messages: [], pending_reviews: [] });
+  const [finishedReviews, setFinishedReviews] = useState([]);
+  const [activity, setActivity] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [error, setError] = useState('');
+  const [showStarted, setShowStarted] = useState(false);
+  const submitting = useRef(false);
   const bottom = useRef(null);
-  const hasMessages = session.messages.length > 0;
-  const running = !!activity;
-  useEffect(() => { if (!hasMessages) window.scrollTo({ top: 0, behavior: 'instant' }); }, [hasMessages]);
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'end' }); }, [session.messages.length, activity?.phase]);
-  useEffect(() => () => controller.current?.abort(), []);
-  function toggleSnow() { setSnow(previous => { try { localStorage.setItem('heuro.snow', previous ? 'off' : 'on'); } catch { /* Decoration preference is optional. */ } return !previous; }); }
-  function newSession() { controller.current?.abort(); controller.current = null; setActivity(null); setSession(freshSession()); setInput(''); setNotice('Fresh session started. The Heuro sample data is still available.'); }
-  async function submit(text = input) {
-    const query = text.trim(); if (!query || controller.current) return;
-    const request = new AbortController(); controller.current = request;
-    setNotice(''); setInput('');
-    setSession(previous => ({ ...previous, messages: [...previous.messages, { id: crypto.randomUUID(), role: 'user', content: query }] }));
-    const plan = planDemo(query);
-    setActivity({ phase: 'Planning sample workflow', agents: plan.agents, done: false });
-    try {
-      await waitForDemo(650, request.signal);
-      setActivity({ phase: plan.agents.length ? 'Preparing sample results' : 'Preparing response', agents: plan.agents, done: false });
-      await waitForDemo(1050, request.signal);
-      if (controller.current !== request) return;
-      const response = createDemoResponse(query, plan);
-      setSession(previous => ({ ...previous, messages: [...previous.messages, { id: crypto.randomUUID(), role: 'assistant', ...response }] }));
-    } catch (error) {
-      if (controller.current !== request) return;
-      setSession(previous => ({ ...previous, messages: [...previous.messages, { id: crypto.randomUUID(), role: 'assistant', content: error.name === 'AbortError' ? 'Response stopped. No changes were applied. You can send another request.' : 'The preview could not prepare a response. Please try again.', stopped: error.name === 'AbortError', error: error.name !== 'AbortError' }] }));
-    } finally { if (controller.current === request) { controller.current = null; setActivity(null); } }
+
+  const hasMessages = thread.messages.length > 0;
+  const needsReview = thread.pending_reviews.length > 0;
+  const busy = loading || !!activity;
+  const canSend = !busy && !needsReview && !error;
+
+  // The browser remembers the thread ID. The server restores its chat and approvals.
+  useEffect(() => {
+    const request = new AbortController();
+    setLoading(true);
+    setError('');
+    loadThread(session.id, request.signal)
+      .then(saved => {
+        if (!request.signal.aborted) setThread(saved);
+      })
+      .catch(error => {
+        if (!request.signal.aborted) setError(error.message);
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setLoading(false);
+      });
+    return () => request.abort();
+  }, [session.id, loadAttempt]);
+
+  useEffect(() => {
+    if (!hasMessages) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [hasMessages]);
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'end',
+    });
+  }, [thread.messages.length, thread.pending_reviews.length, activity]);
+
+  useEffect(() => {
+    if (!showStarted) return;
+    const timer = setTimeout(() => setShowStarted(false), 2500);
+    return () => clearTimeout(timer);
+  }, [showStarted, session.id]);
+
+  function toggleSnow() {
+    setSnow(previous => {
+      try { localStorage.setItem('heuro.snow', previous ? 'off' : 'on'); } catch { /* Optional preference. */ }
+      return !previous;
+    });
   }
-  function updateMessage(id, changes) { setSession(previous => ({ ...previous, messages: previous.messages.map(message => message.id === id ? { ...message, ...changes } : message) })); }
+
+  function newSession() {
+    if (busy || submitting.current) return;
+    setLoading(true);
+    setThread({ messages: [], pending_reviews: [] });
+    setFinishedReviews([]);
+    setSession(freshSession());
+    setInput('');
+    setShowStarted(true);
+  }
+
+  async function submit(text = input) {
+    const message = text.trim();
+    if (!message || !canSend || submitting.current) return;
+
+    submitting.current = true;
+    setShowStarted(false);
+    setInput('');
+    setActivity('Working on your request…');
+    // Show the user’s own message while waiting for the graph’s saved response.
+    setThread({ ...thread, messages: [...thread.messages, { role: 'user', content: message }] });
+    try {
+      setThread(await sendMessage(session.id, message));
+    } catch (error) {
+      setThread(thread);
+      setInput(current => current || message);
+      setError(error.message);
+    } finally {
+      submitting.current = false;
+      setActivity('');
+    }
+  }
+
+  async function reviewChange(review, approved) {
+    if (busy || error || submitting.current) return;
+
+    submitting.current = true;
+    setActivity('Finishing your request…');
+    try {
+      const updated = await submitReview(session.id, review.interrupt_id, approved);
+      setThread(updated);
+      setFinishedReviews(previous => [
+        ...previous,
+        { ...review, approved, afterMessage: thread.messages.length - 1 },
+      ]);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      submitting.current = false;
+      setActivity('');
+    }
+  }
 
   return <div className={`app ${hasMessages ? 'app-chat' : 'app-welcome'} ${snow ? 'snow-on' : ''}`}>
     <Snowfall enabled={snow}/>
-    <header className="app-header flex items-center justify-between gap-4"><Brand/><div className="header-actions flex items-center gap-5"><span className="workspace-badge"><i/>DEMO WORKSPACE</span><button className="new-session flex items-center gap-2" onClick={newSession}><Plus size={14}/><span>New session</span></button><button className="snow-toggle flex items-center gap-2" role="switch" aria-checked={snow} aria-label="Snowfall animation" onClick={toggleSnow}><Snowflake size={17}/><span className="switch-track"><span/></span></button></div></header>
+    {snow && !hasMessages && <div className="winter-moon" aria-hidden="true"><i/><i/><i/></div>}
+    <header className="app-header flex items-center justify-between">
+      <Brand/>
+      <div className="header-actions flex items-center">
+        <span className="workspace-badge"><i/>Local workspace</span>
+        <button className="new-session flex items-center" disabled={busy} onClick={newSession}>
+          <Plus size={16}/><span>New session</span>
+        </button>
+        <button className="snow-toggle flex items-center" role="switch" aria-checked={snow}
+          aria-label="Snowfall animation" title={snow ? 'Turn snow off' : 'Turn snow on'} onClick={toggleSnow}>
+          <Snowflake size={18}/><span className="switch-track"><span/></span>
+        </button>
+      </div>
+    </header>
     <main className="main-workspace">
+      {error && <div className="storage-warning flex flex-wrap items-center gap-3" role="alert">
+        <span>{error}</span>
+        <button className="review-reject" onClick={() => setLoadAttempt(previous => previous + 1)}>Reload conversation</button>
+      </div>}
       {!hasMessages ? <section className="welcome-content">
-        <div className="eyebrow flex items-center gap-3"><span/>A FRESH PERSPECTIVE <span className="year-label">NEW YEAR / {newYear}</span></div>
-        <div className="new-year-emblem" aria-hidden="true"><svg viewBox="0 0 240 230"><circle cx="120" cy="110" r="90"/><circle cx="120" cy="110" r="104" strokeDasharray="1 13"/><path d="M120 0v22m0 176v22M10 110h22m176 0h22M42 32l15 15m126 126 15 15M42 188l15-15M183 47l15-15"/><path className="emblem-spark" d="M208 20v24m-12-12h24M25 165v16m-8-8h16"/></svg><span className="emblem-label">A NEW CHAPTER</span><span className="emblem-year">{newYear}</span><span className="emblem-caption">MAKE ROOM FOR WHAT’S NEXT</span></div>
-        <h1>New year.<br/><span>Clearer possibilities.</span></h1>
-        <p className="welcome-description">A fresh start for your feedback, prospects, and next campaign.</p>
-        <div className="suggestions flex" aria-label="Example tasks">{suggestions.map((suggestion, index) => <button key={suggestion.label} onClick={() => submit(suggestion.prompt)}><span className="suggestion-number">0{index + 1}</span><span>{suggestion.label}</span><ArrowUpRight size={14}/></button>)}</div>
-        <Composer value={input} onChange={setInput} onSubmit={() => submit()} running={running} onStop={() => controller.current?.abort()} snow={snow}/>
-        <div className="composer-caption flex flex-wrap items-center justify-between gap-2"><span>Sources attached to answers <b>·</b> Changes require review</span><span className="preview-label">FRONTEND PREVIEW</span></div>
-        {notice && <p className="notice" role="status">{notice}</p>}
+        <div className="year-mark" aria-hidden="true">
+          {String(newYear).slice(0, 2)}
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+            {[0, 60, 120, 180, 240, 300].map(angle => (
+              <path key={angle} transform={`rotate(${angle} 24 24)`} d="M24 24V2m-5 4 5 5 5-5M17 11l7 7 7-7M24 15l4.5 7"/>
+            ))}
+          </svg>
+          {String(newYear).slice(2)}
+        </div>
+        <h1>New year. <span>Clearer possibilities.</span></h1>
+        <p className="welcome-description">What would you like to work on today?</p>
+        <Composer value={input} onChange={setInput} onSubmit={() => submit()} running={busy}
+          disabled={!canSend} snow={snow} showStarted={showStarted}/>
+        <div className="suggestions" role="group" aria-label="Example tasks">
+          {suggestions.map((suggestion, index) => {
+            const Icon = taskIcons[index];
+            return <button key={suggestion.label} disabled={!canSend} onClick={() => submit(suggestion.prompt)}>
+              <Icon size={16} aria-hidden="true"/><span>{suggestion.label}</span>
+              <ArrowUpRight size={14} aria-hidden="true"/>
+            </button>;
+          })}
+        </div>
       </section> : <>
-        <div className="chat-intro flex flex-wrap items-center justify-between gap-2"><span className="eyebrow"><span/>YOUR WORKSPACE</span><span>Fictional records · Sample responses · Browser-saved chat</span></div>
-        <section className="conversation" aria-label="Conversation" aria-busy={running}>
-          {session.messages.map(message => <Message key={message.id} message={message} onDraftChange={(id, draft) => updateMessage(id, { draft })} onReview={(id, review) => updateMessage(id, { review })}/>)}
-          {activity && <div className="activity-block" role="status"><div className="flex items-center gap-2"><LoaderCircle size={15} className="animate-spin"/><span>{activity.phase}</span><span className="response-tag">SIMULATION</span></div><div className="activity-agents flex flex-wrap gap-2">{activity.agents.map(agent => <span key={agent}>{agent}</span>)}</div></div>}
+        <div className="chat-intro flex flex-wrap items-center justify-between gap-2"><span className="eyebrow"><span/>YOUR WORKSPACE</span><span>Fictional records · Live agents</span></div>
+        <section className="conversation" aria-label="Conversation" aria-busy={busy}>
+          {thread.messages.map((message, index) => <div key={index}>
+            <Message message={message}/>
+            {finishedReviews.filter(review => review.afterMessage === index).map(review =>
+              <ReviewCard key={review.interrupt_id} review={review}/>)}
+          </div>)}
+          {thread.pending_reviews.map(review => <ReviewCard key={review.interrupt_id} review={review}
+            disabled={busy || !!error} onDecision={approved => reviewChange(review, approved)}/>)}
+          {activity && <div className="activity-block flex items-center gap-2" role="status">
+            <LoaderCircle size={15} className="animate-spin"/>{activity}
+          </div>}
           <div ref={bottom}/>
         </section>
-        <div className="chat-composer-wrap"><Composer compact value={input} onChange={setInput} onSubmit={() => submit()} running={running} onStop={() => controller.current?.abort()} snow={snow}/><div className="composer-caption"><span>Frontend preview · Sample responses, not live agents</span><span className="saved-indicator">{storageError ? 'Not saved — storage unavailable' : <><Check size={11}/>Saved in this browser</>}</span></div></div>
+        <div className="chat-composer-wrap">
+          <Composer compact value={input} onChange={setInput} onSubmit={() => submit()}
+            running={busy} disabled={!canSend} snow={snow}/>
+          <div className="composer-caption">
+            <span>{needsReview ? 'Review the proposed change to continue' : 'Heuro sample records'}</span>
+            <span className="saved-indicator"><Check size={11}/>Conversation saved on the server</span>
+          </div>
+        </div>
       </>}
       {storageError && <p role="alert" className="storage-warning">Browser storage is unavailable. This session may not survive a refresh.</p>}
     </main>
-    {!hasMessages && <footer className="welcome-footer flex justify-between"><span>A FRESH YEAR. GROUNDED IN EVIDENCE.</span><span>HEURO / {newYear}</span></footer>}
+    {snow && !hasMessages && <Snowbank/>}
   </div>;
 }

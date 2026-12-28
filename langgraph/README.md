@@ -32,7 +32,7 @@ START -> planner -> worker -> finalizer -> END
 
 Feedback uses `feedback_plan`, `feedback_history`, and `feedback_answer`. Sales uses `sales_plan`, `sales_history`, and `sales_answer`. Marketing uses `marketing_plan`, `marketing_history`, and `marketing_answer`. All three histories use `add_messages`. `FeedbackOutput`, `SalesOutput`, and `MarketingOutput` keep each subgraph's returned fields separate from other parent fields during parallel execution. Conversation input remains `messages`; there is no separate request field or reset node.
 
-All agents produce text, Markdown tables, and evidence references. The Sales prompt covers follow-up drafts, next actions, buyer/pilot/acquisition hypotheses, and update status. Marketing binds the existing request, feedback, and company-facts readers. Its prompt covers headlines, draft copy, and claims with evidence/limitations; a full package requests three claims, while AG-02 alone requests one. Marketing has no publishing or record-update tools. There is no image generation, chart output, or real outreach. The frontend still uses sample responses.
+All agents produce text, Markdown tables, and evidence references. The Sales prompt covers follow-up drafts, next actions, buyer/pilot/acquisition hypotheses, and update status. Marketing binds the existing request, feedback, and company-facts readers. Its prompt covers headlines, draft copy, and claims with evidence/limitations; a full package requests three claims, while AG-02 alone requests one. Marketing has no publishing or record-update tools. There is no image generation, chart output, or real outreach. The frontend calls the live graph through FastAPI.
 
 ## One file for all tools
 
@@ -54,9 +54,23 @@ Source data is in root `files/`. Approved record changes are saved to ignored `r
 
 Only `update_sales_record` calls `interrupt`. It presents before/after records, reason, and required approval, then waits. The other tools do not pause.
 
-The main graph is compiled with `InMemorySaver`, inherited by the subgraphs. Pass `config={"configurable": {"thread_id": "your-session"}}` to every main-graph call. A paused result exposes `__interrupt__` for the future backend/UI to display. After actual human review, resume the same graph/thread using `Command(resume=True)` to approve or `False` to reject. Rejection writes nothing.
+The subgraphs inherit the parent checkpointer. Use `open_postgres_graph()` from `heuro_graph.main_graph` for durable storage. Pass `config={"configurable": {"thread_id": "your-session"}}` to every main-graph call. A paused result exposes `__interrupt__`. The API returns the saved interrupt ID and proposal as a pending review. After actual human review, resume the same graph/thread using `Command(resume=True)` to approve or `False` to reject. Rejection writes nothing.
 
-No extra approval node or approval LLM is needed. The backend/UI and reviewer identity checks are not connected yet. In-memory state lasts only until Python restarts; SQLite/Postgres persistence is still pending.
+No extra approval node or approval LLM is needed. The local API handles same-thread review and resume. The frontend uses the local API. Reviewer identity checks are pending for deployment.
+
+## PostgreSQL checkpoints
+
+Set `CHECKPOINT_DATABASE_URL` in the root `.env` to a direct connection URI for a PostgreSQL database. On entry, `open_postgres_graph()` runs checkpoint table setup and opens the compiled graph. Keep that context open for the backend process lifespan and reuse your thread ID across requests and restarts.
+
+```python
+from heuro_graph.main_graph import open_postgres_graph
+
+config = {"configurable": {"thread_id": "your-session"}}
+with open_postgres_graph() as graph:
+    state = graph.get_state(config)
+```
+
+The exported `main_graph` uses in-memory checkpoints for local tests and examples. Approved Sales changes still use the working CSV.
 
 ## Configuration and tests
 
@@ -69,6 +83,6 @@ python -B -m unittest discover -s tests -v
 
 Live model calls need `OPENAI_API_KEY` in the root `.env`, loaded by dotenv. Model names are set directly in Python. `.env.example` is the public template; never commit credentials. The LangSmith agent/environment configuration requires the declared SDK version and external-agent registration. Do not mix agent addressing with legacy project variables.
 
-All 18 tests passed using mocked LLMs, real local reading tools, and temporary files for updates. They cover supervisor/main routing, Feedback tool exchanges, parallel state separation, Sales draft-only flow, approval/resume through the actual main graph with parallel Feedback, rejection, unchanged original data, Marketing tool exchanges, same-thread Marketing follow-ups, and all-three-agent result collection. No API credits were spent. Live model accuracy remains untested.
+All 18 tests passed using mocked LLMs, real local reading tools, and temporary files for updates. They cover supervisor/main routing, Feedback tool exchanges, parallel state separation, Sales draft-only flow, approval/resume through the actual main graph with parallel Feedback, rejection, unchanged original data, Marketing tool exchanges, same-thread Marketing follow-ups, and all-three-agent result collection. No API credits were spent. A live Feedback reply and Sales rejection were checked manually. A broader quality evaluation is pending.
 
 The outer `langgraph/` folder must not have an `__init__.py`; our package is `heuro_graph`. See the [root README](../README.md) for the full project status and usage example.

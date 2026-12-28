@@ -2,9 +2,9 @@
 // This module is where sample answer CONTENT lives; Message.jsx renders it.
 // No claims of live LLM reasoning, genuine parallel agents, or backend persistence.
 export const suggestions = [
-  { label: 'Find a feedback signal', prompt: 'Analyze the feedback and usage. Suggest a priority and a measurable experiment.' },
-  { label: 'Prepare a follow-up', prompt: 'Prepare a synthetic-data demo follow-up for L-02 and propose the next action.' },
-  { label: 'Draft marketing copy', prompt: 'Draft a landing-page headline and three claims supported by our current company facts.' },
+  { label: 'Analyze feedback', prompt: 'Analyze the feedback and usage. Suggest a priority and a measurable experiment.' },
+  { label: 'Draft a follow-up', prompt: 'Prepare a synthetic-data demo follow-up for L-02 and propose the next action.' },
+  { label: 'Write marketing copy', prompt: 'Draft a landing-page headline and three claims supported by our current company facts.' },
 ];
 
 const sources = {

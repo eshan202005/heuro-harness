@@ -25,11 +25,14 @@ class SalesPlan(BaseModel):
     steps: list[str]
 
 
+# The planner returns steps. The worker can ask to use the tools in this file’s list.
 planner_llm = llm.with_structured_output(SalesPlan)
 worker_llm = llm.bind_tools(tools)
+# ToolNode runs the requested tools and adds their results to sales_history.
 tool_node = ToolNode(tools, messages_key="sales_history")
 
 
+# Plan the Sales work, such as reading a prospect record or preparing a follow-up.
 def sales_planner(state: HeuroState):
     plan = planner_llm.invoke([
         SystemMessage(content="""
@@ -48,6 +51,7 @@ Do not invent findings or execute tools; return plan steps only.
     return {"sales_plan": plan.steps}
 
 
+# The worker reads the plan, the user’s chat, and its tool results, then asks for a tool or writes an answer.
 def sales_worker(state: HeuroState):
     response = worker_llm.invoke([
         SystemMessage(content="""
@@ -84,16 +88,19 @@ next action, evidence, and review/update status. Never send or publish anything.
     return {"sales_history": [response]}
 
 
+# A tool call goes to the tools node. A completed answer goes to the finalizer.
 def sales_tool_router(state: HeuroState):
     if state["sales_history"][-1].tool_calls:
         return "tools"
     return "finalizer"
 
 
+# Package this specialist’s answer for the main graph’s combining node.
 def sales_finalizer(state: HeuroState):
     return {"sales_answer": {"answer": str(state["sales_history"][-1].text)}}
 
 
+# This small workflow goes from planner to worker, loops through tools as needed, and ends at the finalizer.
 builder = StateGraph(HeuroState, output_schema=SalesOutput)
 builder.add_node("planner", sales_planner)
 builder.add_node("worker", sales_worker)
@@ -106,6 +113,7 @@ builder.add_conditional_edges("worker", sales_tool_router, {
     "tools": "tools",
     "finalizer": "finalizer",
 })
+# The worker sees the tool result after approval or rejection and can keep working.
 builder.add_edge("tools", "worker")
 builder.add_edge("finalizer", END)
 

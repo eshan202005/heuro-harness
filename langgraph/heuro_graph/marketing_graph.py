@@ -18,11 +18,14 @@ class MarketingPlan(BaseModel):
     steps: list[str]
 
 
+# The planner returns steps. The worker can ask to use the tools in this file’s list.
 planner_llm = llm.with_structured_output(MarketingPlan)
 worker_llm = llm.bind_tools(tools)
+# ToolNode runs the requested tools and adds their results to marketing_history.
 tool_node = ToolNode(tools, messages_key="marketing_history")
 
 
+# Plan the draft and which sources are needed to support its claims.
 def marketing_planner(state: HeuroState):
     plan = planner_llm.invoke([
         SystemMessage(content="""
@@ -41,6 +44,7 @@ Return plan steps only, without executing tools or answering the request.
     return {"marketing_plan": plan.steps}
 
 
+# The worker reads the plan, the user’s chat, and its tool results, then asks for a tool or writes an answer.
 def marketing_worker(state: HeuroState):
     response = worker_llm.invoke([
         SystemMessage(content="""
@@ -78,16 +82,19 @@ Never claim publication, approval, sending, or edits have happened. You have rea
     return {"marketing_history": [response]}
 
 
+# A tool call goes to the tools node. A completed answer goes to the finalizer.
 def marketing_tool_router(state: HeuroState):
     if state["marketing_history"][-1].tool_calls:
         return "tools"
     return "finalizer"
 
 
+# Package this specialist’s answer for the main graph’s combining node.
 def marketing_finalizer(state: HeuroState):
     return {"marketing_answer": {"answer": str(state["marketing_history"][-1].text)}}
 
 
+# This small workflow goes from planner to worker, loops through tools as needed, and ends at the finalizer.
 builder = StateGraph(HeuroState, output_schema=MarketingOutput)
 builder.add_node("planner", marketing_planner)
 builder.add_node("worker", marketing_worker)
@@ -100,6 +107,7 @@ builder.add_conditional_edges("worker", marketing_tool_router, {
     "tools": "tools",
     "finalizer": "finalizer",
 })
+# Return to the worker so it can use the tool result to decide what comes next.
 builder.add_edge("tools", "worker")
 builder.add_edge("finalizer", END)
 

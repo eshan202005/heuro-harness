@@ -1,16 +1,27 @@
 import { useEffect, useState } from 'react';
 
-const KEY = 'heuro.frontend.session.v1';
-export const freshSession = () => ({ id: crypto.randomUUID(), messages: [] });
+// Keep the previous demo session under its original key.
+const KEY = 'heuro.frontend.live-thread.v1';
+export const freshSession = () => ({ id: crypto.randomUUID() });
 
-// Browser-only persistence for the UI preview. Real graph checkpoints will live
-// in the Python service later. Reload keeps this chat; New session starts fresh.
 export function useSession() {
   const [storageError, setStorageError] = useState(false);
   const [session, setSession] = useState(() => {
-    try { const stored = JSON.parse(localStorage.getItem(KEY)); if (stored?.id && Array.isArray(stored.messages)) return stored; } catch { /* A corrupt/old browser cache must not prevent startup. */ }
+    try {
+      const id = localStorage.getItem(KEY);
+      if (id && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return { id };
+    } catch { /* The app can still start a fresh session. */ }
     return freshSession();
   });
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(session)); setStorageError(false); } catch { setStorageError(true); } }, [session]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, session.id);
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }, [session.id]);
+
   return [session, setSession, storageError];
 }

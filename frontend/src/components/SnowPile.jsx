@@ -1,11 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { Wind } from 'lucide-react';
 import { makeSnowTexture, paintSnow, snowNoise } from './snowTerrain';
 
 // A small height field makes the snow accumulate and lets pointer strokes carve it.
-export default function SnowPile() {
+export default function SnowPile({ clearRef }) {
   const canvasRef = useRef(null);
-  const clearRef = useRef(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -28,14 +26,15 @@ export default function SnowPile() {
       const count = Math.max(20, Math.ceil(width / 4));
       driftLimits = Array.from({ length: count }, (_, i) => {
         const position = i / (count - 1);
-        const hills = snowNoise(position * 13 + 5) ** 2;
-        const lumps = snowNoise(position * 49 + 40);
-        const crust = snowNoise(position * 167 + 120);
-        return 5 + 36 * hills + 6 * lumps + 4 * crust;
+        const hills = snowNoise(position * 9 + 5) ** 2;
+        const lumps = snowNoise(position * 28 + 40);
+        const crust = snowNoise(i * .6 + 120);
+        const edge = Math.min(1, Math.min(position, 1 - position) * width / 20);
+        return (5 + 19 * hills + 6 * lumps + 3 * crust) * Math.sqrt(edge) * Math.min(1, height / 40);
       });
       depths = driftLimits.map((limit, i) => {
         const oldIndex = Math.round(i / (count - 1) * (old.length - 1));
-        return old.length ? Math.min(old[oldIndex], limit) : limit * .64;
+        return old.length ? Math.min(old[oldIndex], limit) : limit * .8;
       });
     }
 
@@ -151,11 +150,7 @@ export default function SnowPile() {
       motion.removeEventListener('change', restart);
       delete surface.snowDepthAt;
     };
-  }, []);
+  }, [clearRef]);
 
-  return <div className="snow-pile">
-    <canvas ref={canvasRef} className="snow-pile-canvas" aria-hidden="true" />
-    <span className="snow-instruction">Drag or swipe to brush away snow.</span>
-    <button className="snow-brush-control" type="button" onClick={() => clearRef.current?.()} aria-label="Clear snow from input" title="Clear the snow, or drag across it"><Wind size={13}/><span>Brush snow</span></button>
-  </div>;
+  return <canvas ref={canvasRef} className="snow-pile" aria-hidden="true" title="Drag to brush away snow"/>;
 }

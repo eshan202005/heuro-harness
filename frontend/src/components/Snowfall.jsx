@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import Snowbank from './Snowbank';
 
 // Layered flakes drift with the wind. Landing flakes add to the interactive input pile.
 export default function Snowfall({ enabled }) {
@@ -99,8 +98,5 @@ export default function Snowfall({ enabled }) {
     motion.addEventListener('change', restart);
     return () => { cancelAnimationFrame(animation); window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', restart); motion.removeEventListener('change', restart); context.clearRect(0, 0, width, height); };
   }, [enabled]);
-  return <>
-    <canvas ref={canvasRef} className="snowfall" aria-hidden="true" />
-    {enabled && <Snowbank/>}
-  </>;
+  return <canvas ref={canvasRef} className="snowfall" aria-hidden="true"/>;
 }

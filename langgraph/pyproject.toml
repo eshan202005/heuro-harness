@@ -7,7 +7,15 @@ name = "heuro-agent-graph"
 version = "0.1.0"
 description = "Heuro operations graph orchestration"
 requires-python = ">=3.11"
-dependencies = ["langgraph>=1.2.11,<2", "langchain-openai>=1.6.0,<2", "pydantic>=2.13.5,<3", "python-dotenv>=1.2.3,<2", "langsmith>=0.14.9,<1"]
+dependencies = [
+    "langgraph>=1.2.11,<2",
+    "langgraph-checkpoint-postgres>=3.2.1,<4",
+    "psycopg[binary]>=3.3.9,<4",
+    "langchain-openai>=1.6.0,<2",
+    "pydantic>=2.13.5,<3",
+    "python-dotenv>=1.2.3,<2",
+    "langsmith>=0.14.9,<1",
+]
 
 [tool.setuptools.packages.find]
 where = ["."]
