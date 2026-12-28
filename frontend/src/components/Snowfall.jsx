@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
+import Snowbank from './Snowbank';
 
-// Decoration only: no images or video downloads. The canvas ignores all mouse input.
-// Particles drift at different depths and settle when they reach the input's top edge.
+// Layered flakes drift with the wind. Landing flakes add to the interactive input pile.
 export default function Snowfall({ enabled }) {
   const canvasRef = useRef(null);
   useEffect(() => {
@@ -16,45 +16,91 @@ export default function Snowfall({ enabled }) {
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = width * ratio; canvas.height = height * ratio;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      flakes = Array.from({ length: width < 640 ? 35 : 76 }, () => createFlake(true));
+      flakes = Array.from({ length: width < 640 ? 72 : 185 }, () => createFlake(true));
     };
-    const createFlake = (scatter = false) => ({
-      x: Math.random() * width, y: scatter ? Math.random() * height : -10,
-      radius: .55 + Math.random() * 1.7, speed: 10 + Math.random() * 24,
-      phase: Math.random() * Math.PI * 2, alpha: .15 + Math.random() * .48,
-    });
+    const createFlake = (scatter = false) => {
+      const size = Math.random();
+      const crystal = size > .81;
+      const glow = Math.random() < .055;
+      return {
+        x: Math.random() * width, y: scatter ? Math.random() * height : -12,
+        radius: crystal ? 2.5 + Math.random() * 2.2 : .4 + size ** 2 * 1.9,
+        speed: 11 + size * 23 + Math.random() * 8,
+        phase: Math.random() * Math.PI * 2, alpha: .2 + Math.random() * .58,
+        crystal, glow,
+      };
+    };
+
+    function drawFlake(flake, time) {
+      context.save();
+      context.translate(flake.x, flake.y);
+      const alpha = flake.glow ? flake.alpha * (.7 + .25 * Math.sin(time / 1200 + flake.phase)) : flake.alpha;
+      if (flake.glow) {
+        const radius = flake.radius * 3.5;
+        const halo = context.createRadialGradient(0, 0, 0, 0, 0, radius);
+        halo.addColorStop(0, `rgba(176,228,255,${alpha * .45})`);
+        halo.addColorStop(1, 'rgba(176,228,255,0)');
+        context.fillStyle = halo;
+        context.fillRect(-radius, -radius, radius * 2, radius * 2);
+      }
+
+      context.rotate(flake.phase + time * .00022);
+      context.beginPath();
+      context.fillStyle = `rgba(233,246,255,${alpha})`;
+      if (flake.crystal) {
+        const r = flake.radius;
+        for (let arm = 0; arm < 6; arm++) {
+          context.moveTo(0, 0); context.lineTo(0, -r);
+          context.moveTo(-r * .27, -r * .72); context.lineTo(0, -r * .48);
+          context.lineTo(r * .27, -r * .72);
+          context.rotate(Math.PI / 3);
+        }
+        context.lineWidth = .67;
+        context.lineCap = 'round';
+        context.strokeStyle = context.fillStyle;
+        context.stroke();
+      } else {
+        context.ellipse(0, 0, flake.radius, flake.radius * .8, 0, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
+
     const draw = (time = 0) => {
       const delta = last ? Math.min((time - last) / 1000, .05) : 0;
       last = time;
       context.clearRect(0, 0, width, height);
-      const input = document.querySelector('[data-snow-surface]')?.getBoundingClientRect();
+      const surface = document.querySelector('[data-snow-surface]');
+      const input = surface?.getBoundingClientRect();
       flakes.forEach((flake, i) => {
         if (!motion.matches) {
           const before = flake.y;
           flake.y += flake.speed * delta;
-          flake.x += (Math.sin(time / 2200 + flake.phase) * 5 + 2) * delta;
-          if (input && flake.x > input.left && flake.x < input.right && before < input.top - 6 && flake.y >= input.top - 6) {
+          flake.x += (Math.sin(time / 2700 + flake.phase) * 9 + Math.sin(time / 11000) * 8 + 3) * delta;
+          const overInput = input && flake.x >= input.left && flake.x <= input.right;
+          const snowTop = overInput
+            ? input.top + 1 - (surface.snowDepthAt?.((flake.x - input.left) / input.width) ?? 0)
+            : Infinity;
+          if (before + flake.radius < snowTop && flake.y + flake.radius >= snowTop) {
+            window.dispatchEvent(new CustomEvent('heuro:snow-land', { detail: { clientX: flake.x, radius: flake.radius } }));
             flakes[i] = createFlake(); return;
           }
-          if (flake.y > height || flake.x > width + 8) { flakes[i] = createFlake(); return; }
+          if (flake.y > height || flake.x > width + 8 || flake.x < -8) { flakes[i] = createFlake(); return; }
         }
-        context.beginPath();
-        context.fillStyle = `rgba(220,240,251,${flake.alpha})`;
-        context.shadowBlur = flake.radius > 1.8 ? 5 : 0;
-        context.shadowColor = 'rgba(215,240,255,.35)';
-        context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2); context.fill();
+        drawFlake(flake, time);
       });
       if (!motion.matches && !document.hidden) animation = requestAnimationFrame(draw);
     };
     const restart = () => { cancelAnimationFrame(animation); last = 0; if (!document.hidden) draw(); };
     resize(); draw();
-    window.addEventListener('resize', resize);
+    const onResize = () => { resize(); if (motion.matches) draw(); };
+    window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', restart);
     motion.addEventListener('change', restart);
-    return () => { cancelAnimationFrame(animation); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', restart); motion.removeEventListener('change', restart); context.clearRect(0, 0, width, height); };
+    return () => { cancelAnimationFrame(animation); window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', restart); motion.removeEventListener('change', restart); context.clearRect(0, 0, width, height); };
   }, [enabled]);
   return <>
     <canvas ref={canvasRef} className="snowfall" aria-hidden="true" />
-    {enabled && <div className="snowbank" aria-hidden="true"><svg viewBox="0 0 1600 90" preserveAspectRatio="none"><defs><linearGradient id="snow-color" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#edf6fb"/><stop offset="1" stopColor="#a9c5d9"/></linearGradient><filter id="snow-grain"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".14"/></feComponentTransfer><feBlend in="SourceGraphic" mode="multiply"/></filter></defs><path d="M0 20 Q45 11 104 31 T230 54 T360 49 T494 63 T660 58 T835 70 T1020 60 T1185 53 T1370 40 T1520 18 T1600 21 V90 H0Z" fill="url(#snow-color)" filter="url(#snow-grain)"/><path d="M0 46 Q120 28 230 67 T430 70 T650 77 T900 74 T1160 66 T1390 56 T1600 38 V90 H0Z" fill="#d0e1ec" opacity=".35"/></svg></div>}
+    {enabled && <Snowbank/>}
   </>;
 }

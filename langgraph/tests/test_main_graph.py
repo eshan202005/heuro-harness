@@ -1,6 +1,7 @@
 """Small wiring checks; fake functions only, no real agents/model calls."""
 
 import asyncio
+import json
 import os
 
 # Test configuration only: no real credentials, model calls, or tracing.
@@ -9,6 +10,8 @@ os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 import unittest
 
+from langchain_core.messages import AIMessage
+from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 import importlib
 from unittest.mock import patch
@@ -42,6 +45,23 @@ def marketing(_):
 
 
 class MainGraphTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.combine = self.enterContext(patch.object(ChatOpenAI, "invoke"))
+        self.combine.side_effect = lambda _: AIMessage(content="Combined reply")
+
+    async def test_empty_selection_replies_without_calling_the_combining_model(self):
+        def unused_agent(_):
+            self.fail("No specialists should run")
+
+        graph = build_test_graph(
+            supervisor=lambda _: {"next_agents": []},
+            feedback_graph=unused_agent, sales_graph=unused_agent, marketing_graph=unused_agent,
+        )
+        result = await graph.ainvoke({"messages": [{"role": "user", "content": "Hi"}]})
+        self.assertEqual(result["response"], {})
+        self.assertIsInstance(result["messages"][-1], AIMessage)
+        self.combine.assert_not_called()
+
     async def test_one_agent(self):
         graph = build_test_graph(
             supervisor=lambda _: {"next_agents": ["sales"]},
@@ -88,7 +108,12 @@ class MainGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(set(result["response"]), {"sales"})
         self.assertEqual(result["feedback_answer"], {"finding": "Test only"})
         self.assertNotIn("feedback", result["response"])
-        self.assertEqual([message.content for message in result["messages"]], ["feedback", "sales"])
+        self.assertEqual(
+            [message.content for message in result["messages"]],
+            ["feedback", "Combined reply", "sales", "Combined reply"],
+        )
+        evidence = self.combine.call_args.args[0][-1].content.split("\n", 1)[1]
+        self.assertEqual(json.loads(evidence), {"sales": {"draft": "Test only"}})
 
 
 if __name__ == "__main__":

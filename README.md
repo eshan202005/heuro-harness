@@ -9,12 +9,12 @@ A business-operations assistant prototype for the **Heuro Track 2 candidate chal
 | React frontend | Working preview with sample responses |
 | Dataset | All 10 original fixture files extracted into `files/` |
 | Supervisor | GPT-6 Luna structured routing to one or multiple specialists |
-| Main graph | Supervisor, specialist connections, parallel routing, and result collection |
+| Main graph | Supervisor, parallel specialist routing, and a Luna combining node |
 | Feedback tools | Four implemented and checked against local files |
 | Feedback graph | Planner, tool-bound worker, ToolNode, and Python finalizer implemented |
 | Sales | Planner, tool-bound worker, ToolNode, and Python finalizer implemented; record updates pause for approval |
 | Marketing | Planner, tool-bound worker, ToolNode, and Python finalizer implemented; read-only drafting |
-| Verification | 17 automated tests passed using mocked LLMs; real local tools exercised |
+| Verification | 18 automated tests passed using mocked LLMs; real local tools exercised |
 | Live model evaluation | Pending; answer accuracy with real Luna has not been evaluated |
 | FastAPI and frontend integration | Pending; chat still uses sample responses |
 | Graph checkpoints | In-memory parent checkpointer connected for thread state and approval/resume; disk persistence pending |
@@ -23,9 +23,9 @@ The Feedback graph is connected to the main graph. A separate integration check 
 
 ## Frontend
 
-The single-chat UI uses React, Tailwind CSS, and Vite. Its midnight-navy and ice-blue design includes locally bundled fonts, animated snowfall, and decorative snow on the input box and bottom edge.
+The single-chat UI uses React, Tailwind CSS, and Vite. Its New Year midnight-blue and champagne-gold design includes locally bundled fonts, a year emblem, layered snowfall, a textured interactive snow pile on the input, and decorative bottom snowbanks.
 
-Implemented interactions include message entry, example questions, cancellation, New session, a snow toggle, reduced-motion support, and responsive layouts. Sample responses demonstrate Markdown, tables, a usage chart, evidence excerpts, editable drafts, and simulated review controls.
+Implemented interactions include message entry, example questions, cancellation, New session, a snow toggle, reduced-motion support, and responsive layouts. Drag or swipe over the input snow to brush away a trail, or use the keyboard-accessible Brush snow button. Landing flakes and slow accumulation refill cleared areas while animation is enabled. Sample responses demonstrate Markdown, tables, a usage chart, evidence excerpts, editable drafts, and simulated review controls.
 
 The current preview chat, draft edits, and review state are stored in browser local storage. New session starts a fresh local chat. This is not a server-side checkpoint, and approving a demo draft does not update any dataset record.
 
@@ -35,7 +35,8 @@ For frontend code:
 - `frontend/src/components/Message.jsx`: how answers, tables, evidence, and drafts look.
 - `frontend/src/services/demo.js`: sample answer content; not agent output.
 - `frontend/src/components/Composer.jsx`: input and send/stop controls.
-- `frontend/src/components/Snowfall.jsx`: snowfall animation.
+- `frontend/src/components/Snowfall.jsx`: wind-driven snowfall and bottom snowbanks.
+- `frontend/src/components/SnowPile.jsx`: interactive input snow, brushing, scatter particles, and clearing.
 - `frontend/src/styles.css`: theme and layout.
 
 See [frontend/README.md](frontend/README.md) for the beginner-oriented code guide.
@@ -69,7 +70,7 @@ The supervisor uses `gpt-6-luna` and a small structured-output class. `next_agen
 
 The supervisor selects specialists; it does not yet produce separate per-agent task instructions. Each specialist reads the conversation and handles its own scope. Routing does not schedule dependencies: one parallel agent cannot consume another agent's new output during the same run.
 
-`combine_results` is currently ordinary Python. It returns only the answers for agents selected in the current run. A main finalizer LLM, appending the final user-facing assistant message, is still planned. An empty agent selection currently returns an empty response.
+`combine_results` uses GPT-6 Luna to write one chat reply from the current specialist results. It appends the reply to `messages` and preserves the separate specialist answers in `response`. When no specialists are selected, it returns a brief description of what Heuro can help with.
 
 ## Feedback agent
 
@@ -205,7 +206,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. This preview needs no backend or API keys. A production build was previously checked with `npm run build`.
+Open `http://127.0.0.1:5173`. This preview needs no backend or API keys. The New Year update passed `npm run build` plus Chrome checks for desktop/narrow layouts, drag-to-brush, clearing/toggling snow, and chat input/send behavior.
 
 ### Python graph and checks
 
@@ -217,9 +218,9 @@ python -m pip install -e .
 python -B -m unittest discover -s tests -v
 ```
 
-The supervisor and all three agents' planners/workers use `gpt-6-luna` through the Responses API with reasoning effort set to `none` for the prototype budget. Live execution requires `OPENAI_API_KEY` and incurs API usage. The tests instead use a dummy key, disable tracing, and mock model calls.
+The supervisor, combining node, and agent planners/workers use `gpt-6-luna` through the Responses API with reasoning effort set to `none` for the prototype budget. Live execution requires `OPENAI_API_KEY` and incurs API usage. The tests instead use a dummy key, disable tracing, and mock model calls.
 
-The latest full test run passed **17 tests**: three main-graph wiring checks, three supervisor contract checks, two Feedback integration checks, three Sales tool checks, three Sales/main-graph integration checks, and three Marketing integration checks. Marketing checks cover AG-02 with real local tools, all-three-agent result collection, and follow-up history. Sales integration checks cover draft-only requests, approval/resume while Feedback runs in parallel, and rejected updates. The Sales checks exercise saved task links, approval/resume, rejecting updates, and preserving the original fixture. They cover routing, parallel execution, excluding old unselected answers, conversation forwarding, valid agent names, the worker/tool loop with actual local data, and preserving separate parallel-agent state. They do not measure live model quality.
+The latest full test run passed **18 tests**: four main-graph wiring checks, three supervisor contract checks, two Feedback integration checks, three Sales tool checks, three Sales/main-graph integration checks, and three Marketing integration checks. Marketing checks cover AG-02 with real local tools, all-three-agent result collection, and follow-up history. Sales integration checks cover draft-only requests, approval/resume while Feedback runs in parallel, and rejected updates. The Sales checks exercise saved task links, approval/resume, rejecting updates, and preserving the original fixture. They cover routing, parallel execution, excluding old unselected answers, conversation forwarding, valid agent names, the worker/tool loop with actual local data, and preserving separate parallel-agent state. They do not measure live model quality.
 
 The environment template uses LangSmith agent/environment addressing and declares `langsmith>=0.14.9`. The earlier installed local SDK was 0.11.2; no global upgrade was performed. Install project requirements before using that tracing configuration, register the external agent, and do not mix agent addressing with legacy project variables. See [langgraph/README.md](langgraph/README.md) for graph details.
 
@@ -228,7 +229,7 @@ The environment template uses LangSmith agent/environment addressing and declare
 1. Connect the backend/UI human-review controls to the existing approval pause and same-thread resume.
 2. Review representative outputs from all three agents against the challenge requirements.
 3. Evaluate live Luna routing, tool use, findings, and source references.
-4. Add the main finalizer and reviewed local record updates.
+4. Verify the combined replies and reviewed record updates end to end.
 5. Connect persistent checkpoints and session/thread handling.
 6. Build FastAPI endpoints and connect the frontend to actual graph runs.
 7. Add dependency-aware scheduling if needed, end-to-end checks, and submission notes.

@@ -22,6 +22,8 @@ main = importlib.import_module("heuro_graph.main_graph")
 class MarketingGraphTests(unittest.TestCase):
     def setUp(self):
         self.config = {"configurable": {"thread_id": self.id()}}
+        self.combiner = self.mock_model(main, "combine_llm")
+        self.combiner.invoke.return_value = AIMessage(content="Combined reply")
         self.router = self.mock_model(supervisor, "supervisor_llm")
         self.planner = self.mock_model(marketing, "planner_llm")
         self.worker = self.mock_model(marketing, "worker_llm")
@@ -54,7 +56,8 @@ class MarketingGraphTests(unittest.TestCase):
         self.assertIn("No paying customers", replies["facts"].content)
         self.assertEqual(self.worker.invoke.call_count, 3)
         self.assertTrue(any(isinstance(m, ToolMessage) for m in self.worker.invoke.call_args_list[2].args[0]))
-        self.assertEqual(len(result["messages"]), 1)
+        self.assertEqual(len(result["messages"]), 2)
+        self.assertEqual(result["messages"][-1].content, "Combined reply")
 
     def test_all_three_agents_keep_separate_answers(self):
         self.router.invoke.return_value = supervisor.SupervisorDecision(next_agents=["feedback", "sales", "marketing"])
@@ -73,10 +76,14 @@ class MarketingGraphTests(unittest.TestCase):
             "sales": {"answer": "Sales draft"},
             "marketing": {"answer": "Marketing draft"},
         })
+        self.combiner.invoke.assert_called_once()
+        evidence = self.combiner.invoke.call_args.args[0][-1].content.split("\n", 1)[1]
+        self.assertEqual(json.loads(evidence), result["response"])
         self.assertEqual(result["marketing_history"][-1].content, "Marketing draft")
         self.assertEqual(result["sales_history"][-1].content, "Sales draft")
         self.assertEqual(result["feedback_history"][-1].content, "Feedback findings")
-        self.assertEqual(len(result["messages"]), 1)
+        self.assertEqual(len(result["messages"]), 2)
+        self.assertEqual(result["messages"][-1].content, "Combined reply")
 
     def test_followup_receives_prior_marketing_history(self):
         self.worker.invoke.side_effect = [AIMessage(content="First draft headline"), AIMessage(content="Shorter headline")]
@@ -86,7 +93,7 @@ class MarketingGraphTests(unittest.TestCase):
         self.assertTrue(any(isinstance(m, AIMessage) and m.content == "First draft headline" for m in sent))
         self.assertEqual(result["marketing_answer"], {"answer": "Shorter headline"})
         self.assertEqual(len(result["marketing_history"]), 2)
-        self.assertEqual(len(result["messages"]), 2)
+        self.assertEqual(len(result["messages"]), 4)
 
 
 if __name__ == "__main__":

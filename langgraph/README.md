@@ -10,7 +10,7 @@ START -> supervisor -> selected specialists in parallel -> combine_results -> EN
 
 `supervisor.py` uses GPT-6 Luna structured output to return `next_agents`, a list of `feedback`, `sales`, and/or `marketing`. Follow-ups are interpreted from `messages`. It selects specialists rather than writing separate per-agent task instructions. Independent selections run in parallel; dependency-aware scheduling is not implemented.
 
-`main_graph.py` imports all three compiled subgraphs: Feedback, Sales, and Marketing. `combine_results` returns current selected answer dictionaries; a main finalizer LLM and final assistant-message append are still planned. Empty selections currently produce an empty response.
+`main_graph.py` imports all three compiled subgraphs: Feedback, Sales, and Marketing. `combine_results` uses GPT-6 Luna to turn the selected specialists' current results into one chat reply with Markdown tables and evidence where relevant. It appends the reply to `messages` and keeps the individual results in `response`. With no selection, it replies with Heuro's supported topics without calling the combining model.
 
 ## Agent flow
 
@@ -69,6 +69,6 @@ python -B -m unittest discover -s tests -v
 
 Live model calls need `OPENAI_API_KEY` in the root `.env`, loaded by dotenv. Model names are set directly in Python. `.env.example` is the public template; never commit credentials. The LangSmith agent/environment configuration requires the declared SDK version and external-agent registration. Do not mix agent addressing with legacy project variables.
 
-All 17 tests passed using mocked LLMs, real local reading tools, and temporary files for updates. They cover supervisor/main routing, Feedback tool exchanges, parallel state separation, Sales draft-only flow, approval/resume through the actual main graph with parallel Feedback, rejection, unchanged original data, Marketing tool exchanges, same-thread Marketing follow-ups, and all-three-agent result collection. No API credits were spent. Live model accuracy remains untested.
+All 18 tests passed using mocked LLMs, real local reading tools, and temporary files for updates. They cover supervisor/main routing, Feedback tool exchanges, parallel state separation, Sales draft-only flow, approval/resume through the actual main graph with parallel Feedback, rejection, unchanged original data, Marketing tool exchanges, same-thread Marketing follow-ups, and all-three-agent result collection. No API credits were spent. Live model accuracy remains untested.
 
 The outer `langgraph/` folder must not have an `__init__.py`; our package is `heuro_graph`. See the [root README](../README.md) for the full project status and usage example.

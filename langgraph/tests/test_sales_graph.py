@@ -32,6 +32,8 @@ class SalesGraphTests(unittest.TestCase):
         self.addCleanup(path_patch.stop)
         self.original = (tools.FILES_DIR / "sales_pipeline.csv").read_bytes()
         self.config = {"configurable": {"thread_id": self.id()}}
+        self.combiner = self.mock_model(main, "combine_llm")
+        self.combiner.invoke.return_value = AIMessage(content="Combined reply")
         self.router = self.mock_model(supervisor, "supervisor_llm")
         self.planner = self.mock_model(sales, "planner_llm")
         self.worker = self.mock_model(sales, "worker_llm")
@@ -72,7 +74,8 @@ class SalesGraphTests(unittest.TestCase):
         self.assertEqual(len(replies), 4)
         sent = self.worker.invoke.call_args_list[1].args[0]
         self.assertTrue(any(isinstance(m, ToolMessage) for m in sent))
-        self.assertEqual(len(result["messages"]), 1)
+        self.assertEqual(len(result["messages"]), 2)
+        self.assertEqual(result["messages"][-1].content, "Combined reply")
 
     def test_update_pauses_and_resumes_with_parallel_feedback(self):
         self.router.invoke.return_value = supervisor.SupervisorDecision(next_agents=["feedback", "sales"])
@@ -83,6 +86,7 @@ class SalesGraphTests(unittest.TestCase):
         self.worker.invoke.side_effect = [self.read_calls(), self.update_call(), AIMessage(content="The next action was updated after approval. Follow-up remains unsent.")]
         pending = main.main_graph.invoke({"messages": [HumanMessage(content="Summarize feedback and propose updating L-02's next action")]}, config=self.config)
         self.assertFalse(self.working.exists())
+        self.combiner.invoke.assert_not_called()
         preview = pending["__interrupt__"][0].value
         self.assertEqual(preview["before"]["next_action"], "Prepare synthetic demo only")
         self.assertEqual(preview["required_approval"], "founder approval")
@@ -95,6 +99,8 @@ class SalesGraphTests(unittest.TestCase):
         self.assertEqual(self.planner.invoke.call_count, 1)
         self.assertEqual(feedback_worker.invoke.call_count, 1)
         self.assertEqual(self.worker.invoke.call_count, 3)
+        self.combiner.invoke.assert_called_once()
+        self.assertEqual(result["messages"][-1].content, "Combined reply")
         updated = tools.read_sales_pipeline.invoke({})[1]
         self.assertEqual(updated["next_action"], preview["after"]["next_action"])
         self.assertEqual(updated["stage"], "demo requested")
