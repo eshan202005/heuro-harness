@@ -59,3 +59,6 @@ Desktop.ini
 .agents/
 tmp/
 temp/
+
+# Local working records created after approved updates
+runtime/

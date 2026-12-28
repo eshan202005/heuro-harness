@@ -1,91 +1,20 @@
-# Heuro graph — simple first step
+# Heuro graph
 
-`heuro_graph/main_graph.py` now builds the graph directly, like Ryujin:
+The graph uses direct module-level models and `StateGraph` construction, following Ryujin's style. There is no graph factory, review LLM, or extra error-handling layer.
 
-```python
-builder = StateGraph(HeuroState)
-# Add nodes and edges...
-main_graph = builder.compile()
-```
-
-There is no `build_main_graph()` factory function.
+## Main flow
 
 ```text
-START -> supervisor
-                            |
-                select one or more agents
-                   /        |        \
-              feedback    sales    marketing
-                   \        |        /
-                       combine_results -> END
+START -> supervisor -> selected specialists in parallel -> combine_results -> END
 ```
 
-## Files
+`supervisor.py` uses GPT-6 Luna structured output to return `next_agents`, a list of `feedback`, `sales`, and/or `marketing`. Follow-ups are interpreted from `messages`. It selects specialists rather than writing separate per-agent task instructions. Independent selections run in parallel; dependency-aware scheduling is not implemented.
 
-- `heuro_graph/main_graph.py`: direct graph wiring, routing, and result collection.
-- `heuro_graph/state.py`: separate `feedback_answer`, `sales_answer`, `marketing_answer` dictionaries, messages, and routing fields.
-- `heuro_graph/supervisor.py`: GPT-6 Luna configuration, routing prompt, structured decision, and the supervisor node.
-- `heuro_graph/feedback_graph.py`: Luna planner, tool-bound worker, ToolNode, and a Python finalizer.
-- `heuro_graph/tools/feedback_tools.py`: four read-only tools using the original dataset in `files/`.
-- `heuro_graph/sales_graph.py` and `marketing_graph.py`: placeholders for the next specialists.
-- `tests/test_feedback_graph.py`: mocked LLMs with real local tools, tool-result history, and parallel parent checks.
-- `tests/test_supervisor.py`: mocked routing-contract checks; no API calls.
-- `tests/test_main_graph.py`: wiring tests replacing connection points with explicit fake workers.
+`main_graph.py` imports all three compiled subgraphs: Feedback, Sales, and Marketing. `combine_results` returns current selected answer dictionaries; a main finalizer LLM and final assistant-message append are still planned. Empty selections currently produce an empty response.
 
-The nodes use normal `def` functions for now. LangGraph can execute independent synchronous nodes concurrently. Async functions will become useful during FastAPI/model streaming integration; we do not need to convert everything before building the prototype. The asynchronous functions in tests exercise parallel execution; they are not the application implementation.
+## Agent flow
 
-The supervisor returns `next_agents`, for example `["feedback"]` or `["feedback", "sales"]`. Each agent writes its own answer field. The final collection node will later be replaced/extended with a finalizer LLM. This version does not schedule dependent tasks yet.
-
-There is no reset node. Prior answers remain in checkpointed state when a checkpointer is used. The result collector uses only `next_agents` from the current supervisor decision; unselected older answers are not returned as current results. A future finalizer can use relevant conversation messages for follow-ups while keeping fresh results separate from history. Checkpointing stores state; it does not automatically inject all stored information into an LLM prompt. The compiled graph currently has no persistent checkpointer. We'll connect SQLite/Postgres at the compile line later; the tests use in-memory checkpoints only.
-
-## Configuration
-
-The project-root `.env` is local-only configuration and may contain credentials. `.env.example` is the shareable template. The supervisor uses `gpt-6-luna`, defined directly in `supervisor.py`, with the Responses API and no reasoning effort. It reads `OPENAI_API_KEY` from the environment or root `.env`. Importing the real graph requires an API key, while tests supply a dummy key and mock execution. No model name is needed in `.env`. The root `.gitignore` excludes `.env`. The supervisor loads this configuration directly, too, so it can be imported independently. No backend secrets belong in frontend code.
-
-The outer folder is named `langgraph`, but our package is `heuro_graph` to avoid shadowing the installed library. Do not add `__init__.py` to the outer folder.
-
-## Check wiring
-
-From this directory:
-
-```powershell
-python -B -m unittest discover -s tests -v
-```
-
-Install into a chosen environment if dependencies are missing:
-
-```powershell
-python -m pip install -e .
-```
-
-Next: evaluate Feedback on live requests, then build the Sales tools and subgraph. Add Sales and Marketing one at a time, then review controls, dependency planning, evidence checks, disk persistence, and the backend connection.
-
-Configuration update: `main_graph.py` explicitly loads the project-root `.env`. Model names will be defined in agent/graph files. `.env.example` uses current LangSmith agent/environment addressing, which requires LangSmith >=0.14.9; the previously installed SDK was 0.11.2. The dependency is declared for the project environment, but no global upgrade was performed. Actual `.env` keys were preserved. Register the external agent before enabling tracing, and do not combine agent addressing with `LANGSMITH_PROJECT`.
-
-Conversation input follows Ryujin: there is no separate `request` field. Supply new user messages through `messages`; the supervisor reads that conversation, and the finalizer will append the final assistant message. Example input: `{"messages": [{"role": "user", "content": "Analyze feedback"}]}`.
-
-## Supervisor examples
-
-```python
-from langchain_core.messages import HumanMessage
-from heuro_graph.supervisor import supervisor
-
-# A real API call when run with your key:
-decision = supervisor({"messages": [HumanMessage(content=
-    "Analyze feedback and prepare a follow-up for prospect L02.")]})
-print(decision)  # Expected shape: {"next_agents": ["feedback", "sales"]}
-```
-
-The model chooses the names; the existing main-graph router executes those nodes.
-The supervisor receives conversation history to understand follow-ups and does not
-append an assistant message or write specialist answers. The main-graph router removes duplicate names before running agents.
-Greetings/out-of-scope requests return an empty selection; the current collector then
-returns an empty response, until the finalizer is implemented. Sales and Marketing remain unimplemented. Feedback can execute through the main graph with a valid API key, but the frontend is still a separate demo.
-The mocked tests verify the routing contract and graph wiring, not live model quality.
-
-The supervisor follows Ryujin: `llm`, `SupervisorDecision`, `supervisor_llm`, and `supervisor(state)`. Custom validation, timeout/retry settings, and extra error handling are deferred. `AGENTS.md` records the user's preference to keep the prototype simple.
-
-## Feedback agent
+All three agents use:
 
 ```text
 START -> planner -> worker -> finalizer -> END
@@ -94,8 +23,52 @@ START -> planner -> worker -> finalizer -> END
                      tools
 ```
 
-Both planner and worker use `gpt-6-luna` with no reasoning effort to conserve the prototype budget. The planner writes `feedback_plan`; the worker and ToolNode append AI/tool messages to `feedback_history` using `add_messages`. The Python finalizer copies completed worker text into `feedback_answer = {"answer": ...}` without another LLM call. It does not append a user-facing message to the main conversation; that remains the future main finalizer's job.
+- A small Pydantic plan class supplies `steps`.
+- Planner and worker use `gpt-6-luna`, Responses API, reasoning effort `none`.
+- The worker binds the required tools using `bind_tools`.
+- The worker appends AI responses to its own history; ToolNode appends tool replies.
+- The router checks the latest AI message's `tool_calls`.
+- The Python finalizer saves completed worker text as `{"answer": ...}` without another model call.
 
-`FeedbackOutput` limits the subgraph's returned fields to Feedback data. This prevents it from writing another parallel specialist's fields or the supervisor's routing selection back into the parent graph. There is no extra runtime node for this.
+Feedback uses `feedback_plan`, `feedback_history`, and `feedback_answer`. Sales uses `sales_plan`, `sales_history`, and `sales_answer`. Marketing uses `marketing_plan`, `marketing_history`, and `marketing_answer`. All three histories use `add_messages`. `FeedbackOutput`, `SalesOutput`, and `MarketingOutput` keep each subgraph's returned fields separate from other parent fields during parallel execution. Conversation input remains `messages`; there is no separate request field or reset node.
 
-History is retained when supplied from previous state; no reset node or persistent checkpointer has been added. Local tests mock the models while running actual tools; they do not establish live Luna answer quality. No new retries, review loops, or error-handling layer have been added.
+All agents produce text, Markdown tables, and evidence references. The Sales prompt covers follow-up drafts, next actions, buyer/pilot/acquisition hypotheses, and update status. Marketing binds the existing request, feedback, and company-facts readers. Its prompt covers headlines, draft copy, and claims with evidence/limitations; a full package requests three claims, while AG-02 alone requests one. Marketing has no publishing or record-update tools. There is no image generation, chart output, or real outreach. The frontend still uses sample responses.
+
+## One file for all tools
+
+Every tool is in `heuro_graph/tools.py`. Each graph imports its own subset; no separate tool modules or tool folder remain.
+
+| Tool | Used for |
+|---|---|
+| `read_feedback` | Feedback rows with original IDs/status; shared by Feedback and Sales |
+| `read_usage` | Weekly usage rows |
+| `read_company_facts` | Product facts and unverified claims; shared by Feedback and Sales |
+| `calculate_usage_trends` | First-to-last CSV row changes, including percentages |
+| `read_sales_pipeline` | Prospects, reading the approved working copy when present |
+| `read_agent_requests` | Saved task descriptions and linked IDs |
+| `update_sales_record` | Reviewed next-action and optional stage changes |
+
+Source data is in root `files/`. Approved record changes are saved to ignored `runtime/sales_pipeline.csv`; original fixture files stay unchanged.
+
+## Human approval in one tool
+
+Only `update_sales_record` calls `interrupt`. It presents before/after records, reason, and required approval, then waits. The other tools do not pause.
+
+The main graph is compiled with `InMemorySaver`, inherited by the subgraphs. Pass `config={"configurable": {"thread_id": "your-session"}}` to every main-graph call. A paused result exposes `__interrupt__` for the future backend/UI to display. After actual human review, resume the same graph/thread using `Command(resume=True)` to approve or `False` to reject. Rejection writes nothing.
+
+No extra approval node or approval LLM is needed. The backend/UI and reviewer identity checks are not connected yet. In-memory state lasts only until Python restarts; SQLite/Postgres persistence is still pending.
+
+## Configuration and tests
+
+From the `langgraph/` directory:
+
+```powershell
+python -m pip install -e .
+python -B -m unittest discover -s tests -v
+```
+
+Live model calls need `OPENAI_API_KEY` in the root `.env`, loaded by dotenv. Model names are set directly in Python. `.env.example` is the public template; never commit credentials. The LangSmith agent/environment configuration requires the declared SDK version and external-agent registration. Do not mix agent addressing with legacy project variables.
+
+All 17 tests passed using mocked LLMs, real local reading tools, and temporary files for updates. They cover supervisor/main routing, Feedback tool exchanges, parallel state separation, Sales draft-only flow, approval/resume through the actual main graph with parallel Feedback, rejection, unchanged original data, Marketing tool exchanges, same-thread Marketing follow-ups, and all-three-agent result collection. No API credits were spent. Live model accuracy remains untested.
+
+The outer `langgraph/` folder must not have an `__init__.py`; our package is `heuro_graph`. See the [root README](../README.md) for the full project status and usage example.

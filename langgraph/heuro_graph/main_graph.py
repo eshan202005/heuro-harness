@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import InMemorySaver
 
 from heuro_graph.state import HeuroState
 from heuro_graph.supervisor import supervisor
@@ -58,5 +59,6 @@ builder.add_edge("sales", "combine_results")
 builder.add_edge("marketing", "combine_results")
 builder.add_edge("combine_results", END)
 
-# A persistent checkpointer will be connected here later.
-main_graph = builder.compile()
+# Keeps paused approvals and chat state while this Python process is running.
+checkpointer = InMemorySaver()
+main_graph = builder.compile(checkpointer=checkpointer)

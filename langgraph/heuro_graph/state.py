@@ -15,6 +15,12 @@ class HeuroState(TypedDict, total=False):
     feedback_plan: list[str]
     feedback_history: Annotated[list[BaseMessage], add_messages]
 
+    sales_plan: list[str]
+    sales_history: Annotated[list[BaseMessage], add_messages]
+
+    marketing_plan: list[str]
+    marketing_history: Annotated[list[BaseMessage], add_messages]
+
     # Each parallel agent writes to its own field.
     feedback_answer: dict | None
     sales_answer: dict | None
@@ -28,3 +34,15 @@ class FeedbackOutput(TypedDict):
     feedback_plan: list[str]
     feedback_history: Annotated[list[BaseMessage], add_messages]
     feedback_answer: dict
+
+
+class SalesOutput(TypedDict):
+    sales_plan: list[str]
+    sales_history: Annotated[list[BaseMessage], add_messages]
+    sales_answer: dict
+
+
+class MarketingOutput(TypedDict):
+    marketing_plan: list[str]
+    marketing_history: Annotated[list[BaseMessage], add_messages]
+    marketing_answer: dict
