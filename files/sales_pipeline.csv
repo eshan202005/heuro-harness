@@ -1,0 +1,6 @@
+lead_id,fictional_account,source,stage,evidence,owner_role,next_action,approval
+L-01,Solar Team Cedar,event form,discovery requested,Asked about shortlist review; buyer unconfirmed,GTM owner,Draft discovery agenda,human review
+L-02,Acquisition Group Maple,founder referral,demo requested,Asked to see missing-evidence handling,Founder,Prepare synthetic demo only,founder approval
+L-03,Renewables Team Juniper,website form,new,Role and urgency not yet verified,GTM owner,Qualify user and current process,human review
+L-04,Solar Team Willow,inbound email,waiting,No reply recorded after initial response,GTM owner,Check thread status before follow-up,human review
+L-05,Land Group Birch,partner introduction,qualified,Acquisition lead identified; no pilot commitment,Founder,Confirm decision process,founder approval

@@ -12,9 +12,19 @@ class HeuroState(TypedDict, total=False):
     messages: Annotated[list[BaseMessage], add_messages]
     next_agents: list[AgentName]
 
+    feedback_plan: list[str]
+    feedback_history: Annotated[list[BaseMessage], add_messages]
+
     # Each parallel agent writes to its own field.
     feedback_answer: dict | None
     sales_answer: dict | None
     marketing_answer: dict | None
 
     response: dict
+
+
+class FeedbackOutput(TypedDict):
+    # Only return Feedback fields to the parent, avoiding parallel state conflicts.
+    feedback_plan: list[str]
+    feedback_history: Annotated[list[BaseMessage], add_messages]
+    feedback_answer: dict

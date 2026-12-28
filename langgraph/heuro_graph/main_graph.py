@@ -10,11 +10,9 @@ from langgraph.graph import StateGraph, START, END
 
 from heuro_graph.state import HeuroState
 from heuro_graph.supervisor import supervisor
-from heuro_graph.nodes import (
-    feedback_agent,
-    sales_agent,
-    marketing_agent,
-)
+from heuro_graph.feedback_graph import feedback_graph
+from heuro_graph.sales_graph import sales_graph
+from heuro_graph.marketing_graph import marketing_graph
 
 
 def supervisor_router(state: HeuroState):
@@ -37,9 +35,9 @@ def combine_results(state: HeuroState):
 builder = StateGraph(HeuroState)
 
 builder.add_node("supervisor", supervisor)
-builder.add_node("feedback", feedback_agent)
-builder.add_node("sales", sales_agent)
-builder.add_node("marketing", marketing_agent)
+builder.add_node("feedback", feedback_graph)
+builder.add_node("sales", sales_graph)
+builder.add_node("marketing", marketing_graph)
 builder.add_node("combine_results", combine_results)
 
 builder.add_edge(START, "supervisor")

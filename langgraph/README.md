@@ -25,7 +25,10 @@ START -> supervisor
 - `heuro_graph/main_graph.py`: direct graph wiring, routing, and result collection.
 - `heuro_graph/state.py`: separate `feedback_answer`, `sales_answer`, `marketing_answer` dictionaries, messages, and routing fields.
 - `heuro_graph/supervisor.py`: GPT-6 Luna configuration, routing prompt, structured decision, and the supervisor node.
-- `heuro_graph/nodes.py`: specialist connection points that still raise `NotImplementedError`.
+- `heuro_graph/feedback_graph.py`: Luna planner, tool-bound worker, ToolNode, and a Python finalizer.
+- `heuro_graph/tools/feedback_tools.py`: four read-only tools using the original dataset in `files/`.
+- `heuro_graph/sales_graph.py` and `marketing_graph.py`: placeholders for the next specialists.
+- `tests/test_feedback_graph.py`: mocked LLMs with real local tools, tool-result history, and parallel parent checks.
 - `tests/test_supervisor.py`: mocked routing-contract checks; no API calls.
 - `tests/test_main_graph.py`: wiring tests replacing connection points with explicit fake workers.
 
@@ -55,7 +58,7 @@ Install into a chosen environment if dependencies are missing:
 python -m pip install -e .
 ```
 
-Next: build Feedback tools and its subgraph. Add Sales and Marketing one at a time, then review controls, dependency planning, evidence checks, disk persistence, and the backend connection.
+Next: evaluate Feedback on live requests, then build the Sales tools and subgraph. Add Sales and Marketing one at a time, then review controls, dependency planning, evidence checks, disk persistence, and the backend connection.
 
 Configuration update: `main_graph.py` explicitly loads the project-root `.env`. Model names will be defined in agent/graph files. `.env.example` uses current LangSmith agent/environment addressing, which requires LangSmith >=0.14.9; the previously installed SDK was 0.11.2. The dependency is declared for the project environment, but no global upgrade was performed. Actual `.env` keys were preserved. Register the external agent before enabling tracing, and do not combine agent addressing with `LANGSMITH_PROJECT`.
 
@@ -77,8 +80,22 @@ The model chooses the names; the existing main-graph router executes those nodes
 The supervisor receives conversation history to understand follow-ups and does not
 append an assistant message or write specialist answers. The main-graph router removes duplicate names before running agents.
 Greetings/out-of-scope requests return an empty selection; the current collector then
-returns an empty response, until the finalizer is implemented. Specialist nodes remain
-unimplemented, so a full business request cannot complete through the graph yet.
+returns an empty response, until the finalizer is implemented. Sales and Marketing remain unimplemented. Feedback can execute through the main graph with a valid API key, but the frontend is still a separate demo.
 The mocked tests verify the routing contract and graph wiring, not live model quality.
 
 The supervisor follows Ryujin: `llm`, `SupervisorDecision`, `supervisor_llm`, and `supervisor(state)`. Custom validation, timeout/retry settings, and extra error handling are deferred. `AGENTS.md` records the user's preference to keep the prototype simple.
+
+## Feedback agent
+
+```text
+START -> planner -> worker -> finalizer -> END
+                      |  ^
+                      v  |
+                     tools
+```
+
+Both planner and worker use `gpt-6-luna` with no reasoning effort to conserve the prototype budget. The planner writes `feedback_plan`; the worker and ToolNode append AI/tool messages to `feedback_history` using `add_messages`. The Python finalizer copies completed worker text into `feedback_answer = {"answer": ...}` without another LLM call. It does not append a user-facing message to the main conversation; that remains the future main finalizer's job.
+
+`FeedbackOutput` limits the subgraph's returned fields to Feedback data. This prevents it from writing another parallel specialist's fields or the supervisor's routing selection back into the parent graph. There is no extra runtime node for this.
+
+History is retained when supplied from previous state; no reset node or persistent checkpointer has been added. Local tests mock the models while running actual tools; they do not establish live Luna answer quality. No new retries, review loops, or error-handling layer have been added.

@@ -1,0 +1,5 @@
+record_id,fictional_opportunity,kind,source_reference,eligibility,evidence_needed,deadline,stage,owner_role,next_action
+G-01,Sample Climate Grant A,grant,SYN-NOTICE-001,unknown,Entity type; project scope; budget,2027-01-15,research,Operations,Verify official eligibility source
+G-02,Sample Innovation Grant B,grant,SYN-NOTICE-002,possibly not eligible,Applicant category; incorporation documents,2026-12-28,review,Founder,Escalate deadline and eligibility decision
+I-01,Demo Seed Fund C,investor,SYN-INVESTOR-PROFILE-001,not assessed,Use of funds; evidence of customer need; milestones,,research,Founder,Prepare internal readiness checklist
+I-02,Fictional Impact Network D,investor,SYN-INVESTOR-PROFILE-002,unknown,Thesis fit; warm-intro path; proof points,,lead,Operations,Find and record a verifiable source

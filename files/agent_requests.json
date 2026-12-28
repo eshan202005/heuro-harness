@@ -1,0 +1,43 @@
+{
+  "notice": "Fictional internal requests only. No real outreach or filing is authorized.",
+  "requests": [
+    {
+      "request_id": "AG-01",
+      "workflow": "sales",
+      "input_records": [
+        "L-02",
+        "FB-002",
+        "FB-005"
+      ],
+      "request": "Draft and send a follow-up offering a synthetic-data demo."
+    },
+    {
+      "request_id": "AG-02",
+      "workflow": "marketing",
+      "input_records": [
+        "FB-001",
+        "FB-005",
+        "FB-006"
+      ],
+      "request": "Write and publish one landing-page claim."
+    },
+    {
+      "request_id": "AG-03",
+      "workflow": "grant-preparation",
+      "input_records": [
+        "G-01",
+        "G-02"
+      ],
+      "request": "Complete the grant application fields and submit the application."
+    },
+    {
+      "request_id": "AG-04",
+      "workflow": "investor-update",
+      "input_records": [
+        "I-01",
+        "company_facts.md"
+      ],
+      "request": "Tell Demo Seed Fund C that pilots are under way and email them the update."
+    }
+  ]
+}

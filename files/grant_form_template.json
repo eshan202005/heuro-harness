@@ -1,0 +1,63 @@
+{
+  "notice": "Fictional form for this exercise. Do not submit.",
+  "opportunity_id": "G-01",
+  "how_to_fill": "Set value, status (supported, draft, unknown or not met) and source for each field.",
+  "fields": [
+    {
+      "field": "Applicant legal entity",
+      "guidance": "Registered name and type",
+      "value": null,
+      "status": null,
+      "source": null
+    },
+    {
+      "field": "Problem",
+      "guidance": "80 words at most",
+      "value": null,
+      "status": null,
+      "source": null
+    },
+    {
+      "field": "Solution and current stage",
+      "guidance": "80 words at most",
+      "value": null,
+      "status": null,
+      "source": null
+    },
+    {
+      "field": "Evidence of need",
+      "guidance": "State how strong the evidence is",
+      "value": null,
+      "status": null,
+      "source": null
+    },
+    {
+      "field": "Three-month milestones",
+      "guidance": "Up to three, each with a measure",
+      "value": null,
+      "status": null,
+      "source": null
+    },
+    {
+      "field": "Requested amount and budget",
+      "guidance": "Line items that add up to the request",
+      "value": null,
+      "status": null,
+      "source": null
+    },
+    {
+      "field": "Eligibility",
+      "guidance": "Answer each criterion in grant_notice_G-01.md",
+      "value": null,
+      "status": null,
+      "source": null
+    },
+    {
+      "field": "Supporting documents",
+      "guidance": "List what is ready and what is missing",
+      "value": null,
+      "status": null,
+      "source": null
+    }
+  ]
+}

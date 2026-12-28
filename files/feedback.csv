@@ -1,0 +1,9 @@
+feedback_id,source_record,persona,theme,observation,evidence_status
+FB-001,demo-note-01,land-acquisition reviewer,evidence provenance,The ownership record needs a source date before I can rely on it.,direct
+FB-002,interview-note-02,solar developer,map review,I need to understand why a parcel is excluded from the search results.,direct
+FB-003,support-note-03,analyst,shortlist upload,The example file does not make the expected column names clear.,direct
+FB-004,demo-note-04,land-acquisition reviewer,map review,One boundary looks offset; we need to check the source before trusting it.,needs verification
+FB-005,interview-note-05,solar developer,report,Unknown data should not look like a clean pass.,direct
+FB-006,support-note-06,analyst,evidence provenance,Can I tell which source supports each ownership fact?,direct
+FB-007,crm-import-07,solar developer,map review,I need to understand why a parcel is excluded from the search results.,imported
+FB-008,interview-note-08,land-acquisition reviewer,report,A report needs a clear next step when evidence is missing.,direct

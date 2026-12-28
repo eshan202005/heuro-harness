@@ -12,16 +12,20 @@ import unittest
 from langgraph.checkpoint.memory import InMemorySaver
 import importlib
 from unittest.mock import patch
-from heuro_graph import nodes
 from heuro_graph import main_graph as graph_module
 supervisor_module = importlib.import_module("heuro_graph.supervisor")
+feedback_module = importlib.import_module("heuro_graph.feedback_graph")
+sales_module = importlib.import_module("heuro_graph.sales_graph")
+marketing_module = importlib.import_module("heuro_graph.marketing_graph")
 
 
 def build_test_graph(supervisor, feedback_graph, sales_graph, marketing_graph, checkpointer=None):
     # Only tests inject fake workers. The application builds its graph directly.
-    with patch.object(supervisor_module, "supervisor", supervisor), patch.multiple(
-        nodes, feedback_agent=feedback_graph,
-        sales_agent=sales_graph, marketing_agent=marketing_graph
+    with (
+        patch.object(supervisor_module, "supervisor", supervisor),
+        patch.object(feedback_module, "feedback_graph", feedback_graph),
+        patch.object(sales_module, "sales_graph", sales_graph),
+        patch.object(marketing_module, "marketing_graph", marketing_graph),
     ):
         importlib.reload(graph_module)
         compiled = graph_module.builder.compile(checkpointer=checkpointer)
