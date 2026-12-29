@@ -21,19 +21,18 @@ Create a Python web service linked to the GitHub repository. Leave the root dire
 | Health check path | `/health` |
 | `OPENAI_API_KEY` | The key already used locally, entered as a Render secret |
 | `CHECKPOINT_DATABASE_URL` | The hosted database's direct connection URL |
-| `HEURO_DEMO_KEY` | A strong, randomly generated passphrase for the invited tester |
 | `HEURO_FRONTEND_ORIGIN` | The exact Vercel origin, such as `https://your-heuro.vercel.app`, without a path |
 
-Set the frontend origin after Vercel assigns your URL. The API uses one worker for this shared demo. The demo key is shared access for trusted testers. It does not identify individual reviewers or isolate users' records.
+Set the frontend origin after Vercel assigns your URL. The API uses one worker for this shared demo. The API is public. Anyone who can reach it can send model requests or submit review decisions for pending proposals they can access. Use the fictional dataset for this demo.
 
 Approved Sales changes are stored in `heuro_sales_updates` in the same database as the checkpoints. The Sales tool combines the changes with the original fixture when it reads or exports the pipeline. The API sends the CSV with the finished reply after a successful save. The browser keeps that download available while the current chat page is open. Render does not need a persistent disk for this flow. [Render FastAPI guide](https://render.com/docs/deploy-fastapi)
 
 ## 3. Deploy the frontend
 
-Import the same repository into Vercel, select `frontend/` as the project root, and use the Vite build with output directory `dist`. Set `VITE_HEURO_API_URL` to the Render service's public HTTPS origin and deploy. The Vercel build needs only that public URL. The demo access key is entered by the tester in the UI and kept in the current browser tab session.
+Import the same repository into Vercel, select `frontend/` as the project root, and use the Vite build with output directory `dist`. Set `VITE_HEURO_API_URL` to the Render service's public HTTPS origin and deploy. The Vercel build needs only that public URL.
 
 For local runs, leave `VITE_HEURO_API_URL` unset to use the Vite proxy.
 
 ## 4. Verify the live demo
 
-Open the site, enter the demo key, and send a Feedback question. Ask for a Sales update using the update tool. Refresh while the approval card is visible, then reject it and check that the graph finishes. Approve a test change against the fictional data, download the CSV, and check that a new chat sees the same approved change after a backend restart.
+Open the site and send a Feedback question. Ask for a Sales update using the update tool. Refresh while the approval card is visible, then reject it and check that the graph finishes. Approve a test change against the fictional data, download the CSV, and check that a new chat sees the same approved change after a backend restart.

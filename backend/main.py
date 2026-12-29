@@ -1,11 +1,10 @@
 import json
 import os
-from hmac import compare_digest
 from contextlib import asynccontextmanager
 from threading import Lock
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Command
@@ -18,19 +17,10 @@ from heuro_graph.tools import export_sales_pipeline
 # Open the graph once when FastAPI starts. Every request uses this same graph.
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if os.getenv("RENDER") == "true" and not os.getenv("HEURO_DEMO_KEY", "").strip():
-        raise RuntimeError("Set HEURO_DEMO_KEY before starting the hosted API.")
     with open_postgres_graph() as graph:
         app.state.graph = graph
         # Accept requests while the database connection is open. Shutdown exits the with block.
         yield
-
-
-def require_demo_key(x_heuro_demo_key: str = Header(default="")):
-    # Local development can run without a key. The hosted API requires one.
-    expected = os.getenv("HEURO_DEMO_KEY", "").strip()
-    if expected and not compare_digest(x_heuro_demo_key.encode(), expected.encode()):
-        raise HTTPException(401, "Enter the demo access key to continue.")
 
 
 app = FastAPI(title="Heuro Operations API", lifespan=lifespan)
@@ -40,7 +30,7 @@ if frontend_origin:
         CORSMiddleware,
         allow_origins=[frontend_origin],
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "X-Heuro-Demo-Key"],
+        allow_headers=["Content-Type"],
     )
 
 
@@ -117,7 +107,7 @@ def saved_sales_change(previous, result):
 
 
 # Reload a saved chat and any pending review. This route reads state without running agents.
-@app.get("/threads/{thread_id}", dependencies=[Depends(require_demo_key)])
+@app.get("/threads/{thread_id}")
 def read_thread(thread_id: UUID):
     with graph_lock:
         saved = app.state.graph.get_state(thread_config(thread_id))
@@ -125,7 +115,7 @@ def read_thread(thread_id: UUID):
 
 
 # Send one new message. The same thread ID lets the agents see the earlier chat.
-@app.post("/threads/{thread_id}/messages", dependencies=[Depends(require_demo_key)])
+@app.post("/threads/{thread_id}/messages")
 def send_message(thread_id: UUID, body: ChatRequest):
     graph = app.state.graph
     config = thread_config(thread_id)
@@ -144,7 +134,7 @@ def send_message(thread_id: UUID, body: ChatRequest):
 
 
 # Approve or reject one proposal in a separate request, using the same thread ID.
-@app.post("/threads/{thread_id}/reviews", dependencies=[Depends(require_demo_key)])
+@app.post("/threads/{thread_id}/reviews")
 def review_change(thread_id: UUID, body: ReviewRequest):
     graph = app.state.graph
     config = thread_config(thread_id)

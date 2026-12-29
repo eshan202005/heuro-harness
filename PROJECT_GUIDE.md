@@ -69,7 +69,7 @@ The 18 automated tests use mocked model responses and real fixture tools. The lo
 
 ## 5. What remains
 
-1. **Private deployment.** Serve React and FastAPI on a hosted service, connect hosted PostgreSQL, and restrict access to the demo and its review actions. Keep approved Sales updates in the hosted database.
+1. **Demo deployment.** Host React and FastAPI and connect hosted PostgreSQL. Use the fictional dataset for the open demo. Add access controls before using real records. Keep approved Sales updates in the hosted database.
 2. **Tracing.** Enable LangSmith for the demo environment and check a normal request and an approval/resume request. Use the trace to inspect routing, tool calls, timing, and the final reply.
 3. **Evaluations.** First build a small dataset of known prompts and expected behaviors. Check routing, evidence accuracy, and approval handling before sharing the demo. Use online evaluators to review selected traces from actual demo traffic once those runs exist. See [LangSmith evaluation types](https://docs.langchain.com/langsmith/evaluation-types).
 
