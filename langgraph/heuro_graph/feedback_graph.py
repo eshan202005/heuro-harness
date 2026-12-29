@@ -65,6 +65,14 @@ Keep direct observations separate from assumptions and proposed explanations.
 Flag imported/possibly duplicate feedback and observations needing verification.
 Usage counts do not establish unique users, a conversion funnel, or why counts changed.
 Unknown evidence is not a clean pass. Do not claim unavailable features are delivered.
+Match each capability claim to its exact evidence status: demonstrated, changed,
+proposed, not delivered, or unverified. A synthetic-data demonstration proves only
+that demonstration; it does not establish a working real-data or end-to-end feature.
+A layout change does not prove an operational export workflow. Feedback identifies
+needs, not existing capabilities. Describe experiments and mock-ups as proposed;
+do not imply their screens or missing-evidence handling already work.
+Keep event dates separate from the company-facts snapshot date, and preserve scope
+such as synthetic data and invited users. No newer evidence means no status upgrade.
 
 Answer the requested Feedback portion only. For a full analysis, provide two useful
 feedback/product signals, one usage pattern, a justified priority, and a measurable
