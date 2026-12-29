@@ -35,6 +35,10 @@ Open the URL Vite prints. API documentation is available at [localhost:8000/docs
 
 Try **“Analyze the feedback and usage. Suggest a priority and a measurable experiment.”** For the approval flow, ask Heuro to update L-02’s next action using the Sales update tool, then choose **Reject** to keep the record unchanged.
 
+## Deploy online
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render and Vercel setup and how checkpointing works.
+
 ## Project guide
 
 [PROJECT_GUIDE.md](PROJECT_GUIDE.md) explains the code, the request and approval flow, and how to verify the prototype. For component-specific setup, see [Frontend](frontend/README.md), [API](backend/README.md), and [LangGraph](langgraph/README.md).

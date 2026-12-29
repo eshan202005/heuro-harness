@@ -370,3 +370,5 @@ details[open] > summary > svg { transform: rotate(180deg); }
 
 .review-reason { color: #b6cad7; font-size: 13px; line-height: 1.6; margin-top: 8px; }
 .review-approve:disabled, .review-reject:disabled { opacity: .55; }
+
+.demo-key-input { background: #152439; border: 1px solid #496172; border-radius: 4px; padding: 6px 9px; color: #edf3f8; }

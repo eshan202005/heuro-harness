@@ -7,7 +7,7 @@ import ReviewCard from './components/ReviewCard';
 import Snowbank from './components/Snowbank';
 import Snowfall from './components/Snowfall';
 import { freshSession, useSession } from './hooks/useSession';
-import { loadThread, sendMessage, submitReview } from './services/api';
+import { loadThread, sendMessage, setDemoKey, submitReview } from './services/api';
 
 const suggestions = [
   { label: 'Analyze feedback', prompt: 'Analyze the feedback and usage. Suggest a priority and a measurable experiment.' },
@@ -29,6 +29,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState('');
+  const [needsAccess, setNeedsAccess] = useState(false);
+  const [accessKey, setAccessKey] = useState('');
   const [showStarted, setShowStarted] = useState(false);
   const submitting = useRef(false);
   const bottom = useRef(null);
@@ -45,10 +47,16 @@ export default function App() {
     setError('');
     loadThread(session.id, request.signal)
       .then(saved => {
-        if (!request.signal.aborted) setThread(saved);
+        if (!request.signal.aborted) {
+          setThread(saved);
+          setNeedsAccess(false);
+        }
       })
       .catch(error => {
-        if (!request.signal.aborted) setError(error.message);
+        if (!request.signal.aborted) {
+          setNeedsAccess(error.status === 401);
+          setError(error.message);
+        }
       })
       .finally(() => {
         if (!request.signal.aborted) setLoading(false);
@@ -105,6 +113,7 @@ export default function App() {
     } catch (error) {
       setThread(thread);
       setInput(current => current || message);
+      setNeedsAccess(error.status === 401);
       setError(error.message);
     } finally {
       submitting.current = false;
@@ -125,6 +134,7 @@ export default function App() {
         { ...review, approved, afterMessage: thread.messages.length - 1 },
       ]);
     } catch (error) {
+      setNeedsAccess(error.status === 401);
       setError(error.message);
     } finally {
       submitting.current = false;
@@ -138,7 +148,7 @@ export default function App() {
     <header className="app-header flex items-center justify-between">
       <Brand/>
       <div className="header-actions flex items-center">
-        <span className="workspace-badge"><i/>Local workspace</span>
+        <span className="workspace-badge"><i/>{import.meta.env.VITE_HEURO_API_URL ? 'Demo workspace' : 'Local workspace'}</span>
         <button className="new-session flex items-center" disabled={busy} onClick={newSession}>
           <Plus size={16}/><span>New session</span>
         </button>
@@ -151,7 +161,18 @@ export default function App() {
     <main className="main-workspace">
       {error && <div className="storage-warning flex flex-wrap items-center gap-3" role="alert">
         <span>{error}</span>
-        <button className="review-reject" onClick={() => setLoadAttempt(previous => previous + 1)}>Reload conversation</button>
+        {needsAccess ? <form className="flex flex-wrap items-center gap-2" onSubmit={event => {
+          event.preventDefault();
+          if (!accessKey.trim()) return;
+          setDemoKey(accessKey);
+          setAccessKey('');
+          setLoadAttempt(previous => previous + 1);
+        }}>
+          <input className="demo-key-input" type="password" autoComplete="off" aria-label="Demo access key"
+            value={accessKey} onChange={event => setAccessKey(event.target.value)}/>
+          <button className="review-approve" type="submit" disabled={busy || !accessKey.trim()}>Unlock</button>
+        </form> : <button className="review-reject"
+          onClick={() => setLoadAttempt(previous => previous + 1)}>Reload conversation</button>}
       </div>}
       {!hasMessages ? <section className="welcome-content">
         <div className="year-mark" aria-hidden="true">

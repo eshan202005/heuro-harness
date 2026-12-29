@@ -1,10 +1,23 @@
-// The Vite proxy forwards /api to FastAPI. The thread ID is part of every URL.
+// Use the Vite proxy locally and the Render API for hosted builds.
+const apiBase = (import.meta.env.VITE_HEURO_API_URL || '/api').replace(/\/$/, '');
+const demoKeyName = 'heuro.demo-key';
+let demoKey = '';
+try { demoKey = sessionStorage.getItem(demoKeyName) || ''; } catch { /* Optional storage. */ }
+
+export function setDemoKey(key) {
+  demoKey = key.trim();
+  try { sessionStorage.setItem(demoKeyName, demoKey); } catch { /* Keep it in memory. */ }
+}
 async function requestThread(threadId, route = '', body, signal) {
   let response;
   try {
-    response = await fetch(`/api/threads/${encodeURIComponent(threadId)}${route}`, {
+    response = await fetch(`${apiBase}/threads/${encodeURIComponent(threadId)}${route}`, {
       method: body ? 'POST' : 'GET',
-      ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+      headers: {
+        ...(body && { 'Content-Type': 'application/json' }),
+        ...(demoKey && { 'X-Heuro-Demo-Key': demoKey }),
+      },
+      ...(body && { body: JSON.stringify(body) }),
       signal,
     });
   } catch (error) {
@@ -14,9 +27,11 @@ async function requestThread(threadId, route = '', body, signal) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
-    throw new Error(typeof data?.detail === 'string'
+    const error = new Error(typeof data?.detail === 'string'
       ? data.detail
       : 'Heuro could not finish the request. Reload the conversation to check its saved state.');
+    error.status = response.status;
+    throw error;
   }
   return data;
 }

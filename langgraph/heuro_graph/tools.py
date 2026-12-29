@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 from pathlib import Path
 
 from langchain_core.tools import tool
@@ -7,7 +8,9 @@ from langgraph.types import interrupt
 
 # The supplied fixture data lives in files/. Approved Sales changes go to a working copy in runtime/.
 FILES_DIR = Path(__file__).resolve().parents[2] / "files"
-WORKING_PIPELINE = FILES_DIR.parent / "runtime" / "sales_pipeline.csv"
+WORKING_PIPELINE = Path(
+    os.getenv("HEURO_SALES_PATH") or FILES_DIR.parent / "runtime" / "sales_pipeline.csv"
+)
 
 
 # The decorator makes a Python function available to agents as a tool.
