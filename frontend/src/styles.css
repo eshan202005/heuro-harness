@@ -107,19 +107,6 @@ button:disabled { cursor: not-allowed; }
 .main-workspace { width: min(880px, 100% - 64px); margin: 0 auto; }
 .app-welcome .main-workspace { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; padding-block: var(--gap); }
 .welcome-content { text-align: center; animation: enter .55s ease-out; }
-.year-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: clamp(12px, 2svh, 24px);
-  font: 500 13px/1 var(--font-mono);
-  letter-spacing: .18em;
-  color: var(--gold);
-}
-.year-mark::before, .year-mark::after { content: ''; width: 52px; height: 1px; background: linear-gradient(90deg, transparent, #edca8a96); }
-.year-mark::after { transform: rotate(180deg); }
-.year-mark svg { width: clamp(32px, 4.9svh, 46px); filter: drop-shadow(0 0 8px #ffda9338); }
 .welcome-content h1 {
   font-size: clamp(36px, min(5.85vw, 7svh), 60px);
   letter-spacing: -.055em;
@@ -129,7 +116,24 @@ button:disabled { cursor: not-allowed; }
   text-wrap: balance;
 }
 .welcome-content h1 span { color: var(--gold); }
-.welcome-description { margin-top: clamp(10px, 1.6svh, 18px); font-size: clamp(15px, 1.25vw, 18px); color: #aebcd0; }
+.welcome-description {
+  max-width: 600px;
+  margin: clamp(12px, 1.9svh, 20px) auto 0;
+  font-size: clamp(15px, 1.25vw, 18px);
+  line-height: 1.5;
+  color: #aebcd0;
+  text-wrap: pretty;
+}
+.workspace-review-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 15px;
+  font-size: 12px;
+  color: #9aabc2;
+}
+.workspace-review-note svg { color: var(--gold); }
 .welcome-content .composer { margin-top: clamp(30px, 4.5svh, 50px); }
 .snow-on .welcome-content .composer { margin-top: clamp(54px, 7.2svh, 80px); }
 .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: var(--gap); }
@@ -301,10 +305,7 @@ details[open] > summary > svg { transform: rotate(180deg); }
   .app-welcome { --landscape: clamp(112px, 17svh, 165px); --gap: 18px; }
   .main-workspace { width: calc(100% - 36px); }
   .winter-moon { display: none; }
-  .year-mark { font-size: 11px; gap: 9px; }
-  .year-mark svg { width: 32px; }
   .welcome-content h1 { font-size: clamp(30px, 8.5vw, 43px); line-height: 1.13; }
-  .welcome-content h1 span { display: block; }
   .welcome-description { font-size: 14px; }
   .snow-on .welcome-content .composer { margin-top: 42px; }
   .composer { border-radius: 16px; }
@@ -352,7 +353,6 @@ details[open] > summary > svg { transform: rotate(180deg); }
   .app-header { padding-block: 12px; }
   .app-welcome { --landscape: clamp(105px, 19svh, 130px); --gap: 14px; }
   .winter-moon { width: clamp(36px, 4.1vw, 54px); box-shadow: inset 9px -6px 1px #fff0c8; }
-  .year-mark { margin-bottom: 10px; }
   .welcome-description { margin-top: 8px; }
   .snow-on .welcome-content .composer { margin-top: 48px; }
   .suggestions button { min-height: 38px; }

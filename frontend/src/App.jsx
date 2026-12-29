@@ -11,13 +11,11 @@ import { loadThread, sendMessage, submitReview } from './services/api';
 
 const suggestions = [
   { label: 'Analyze feedback', prompt: 'Analyze the feedback and usage. Suggest a priority and a measurable experiment.' },
-  { label: 'Draft a follow-up', prompt: 'Prepare a synthetic-data demo follow-up for L-02 and propose the next action.' },
+  { label: 'Draft a sales follow-up', prompt: 'Prepare a synthetic-data demo follow-up for L-02 and propose the next action.' },
   { label: 'Write marketing copy', prompt: 'Draft a landing-page headline and three claims supported by our current company facts.' },
 ];
 
 const taskIcons = [MessageSquareText, Mail, Megaphone];
-const today = new Date();
-const newYear = today.getFullYear() + (today.getMonth() >= 10 ? 1 : 0);
 
 export default function App() {
   const [session, setSession, storageError] = useSession();
@@ -169,17 +167,10 @@ export default function App() {
           onClick={() => setLoadAttempt(previous => previous + 1)}>Reload conversation</button>
       </div>}
       {!hasMessages ? <section className="welcome-content">
-        <div className="year-mark" aria-hidden="true">
-          {String(newYear).slice(0, 2)}
-          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-            {[0, 60, 120, 180, 240, 300].map(angle => (
-              <path key={angle} transform={`rotate(${angle} 24 24)`} d="M24 24V2m-5 4 5 5 5-5M17 11l7 7 7-7M24 15l4.5 7"/>
-            ))}
-          </svg>
-          {String(newYear).slice(2)}
-        </div>
-        <h1>New year. <span>Clearer possibilities.</span></h1>
-        <p className="welcome-description">What would you like to work on today?</p>
+        <h1>Your <span>operations workspace</span></h1>
+        <p className="welcome-description">
+          Analyze customer feedback, draft Sales follow-ups, and write Marketing copy grounded in Heuro’s records.
+        </p>
         <Composer value={input} onChange={setInput} onSubmit={() => submit()} running={busy}
           disabled={!canSend} snow={snow} showStarted={showStarted}/>
         <div className="suggestions" role="group" aria-label="Example tasks">
@@ -191,6 +182,9 @@ export default function App() {
             </button>;
           })}
         </div>
+        <p className="workspace-review-note">
+          <Check size={13} aria-hidden="true"/> Sales record changes require approval.
+        </p>
       </section> : <>
         <div className="chat-intro flex flex-wrap items-center justify-between gap-2"><span className="eyebrow"><span/>YOUR WORKSPACE</span><span>Fictional records · Live agents</span></div>
         <section className="conversation" aria-label="Conversation" aria-busy={busy}>
