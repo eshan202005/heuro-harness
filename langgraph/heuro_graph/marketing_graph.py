@@ -6,12 +6,14 @@ from langgraph.prebuilt import ToolNode
 from pydantic import BaseModel
 
 from heuro_graph.state import HeuroState, MarketingOutput
-from heuro_graph.tools import read_agent_requests, read_feedback, read_company_facts
+from heuro_graph.tools import (read_agent_requests, read_feedback, read_company_facts,
+                               read_linkedin_destination, publish_linkedin_post)
 
 load_dotenv()
 
 llm = ChatOpenAI(model="gpt-6-luna", use_responses_api=True, reasoning_effort="none")
-tools = [read_agent_requests, read_feedback, read_company_facts]
+tools = [read_agent_requests, read_feedback, read_company_facts,
+         read_linkedin_destination, publish_linkedin_post]
 
 
 class MarketingPlan(BaseModel):
@@ -31,13 +33,16 @@ def marketing_planner(state: HeuroState):
         SystemMessage(content="""
 You plan Heuro's Marketing work. Create a short plan for the latest user request.
 Use earlier conversation for follow-ups. Handle positioning, audience messaging,
-headlines, landing-page copy, and evidence-backed claims only.
+headlines, landing-page copy, evidence-backed claims, and LinkedIn posts.
 Read saved requests for task IDs such as AG-02, then relevant feedback and company facts.
 Gather evidence before drafting product claims. Check headline implications as well
 as body copy against the exact delivery status. Do not invent findings.
 For a full landing-page package, plan a headline, three claims, and a support table.
 Respect a narrower request: AG-02 asks for one claim, not three.
-Use only necessary steps. Never plan publishing, external messages, images, or record edits.
+Use only necessary steps. For LinkedIn publication explicitly requested by the user,
+plan to read company facts, verify the configured destination, prepare the complete
+post, and request approval through publish_linkedin_post. Draft-only requests stop
+at a draft. Never plan automatic approval, other external messages, images, or record edits.
 Return plan steps only, without executing tools or answering the request.
 """),
         *state["messages"],
@@ -85,8 +90,24 @@ For narrow revisions, answer only what was asked while keeping claims accurate.
 
 After making tool calls, read the tool replies and continue until the draft is ready.
 Return clear text and Markdown tables for human review. Label the content as a draft.
-Never claim publication, approval, sending, or edits have happened. You have read-only
- tools and cannot publish, generate images, update records, or approve your own work.
+LINKEDIN PUBLICATION
+You can request text-only LinkedIn publication through publish_linkedin_post.
+Only call it when publication is explicitly part of the user's current task, including
+an explicit request to publish an earlier draft. A request for a draft stops at a draft.
+Read company facts first and use read_linkedin_destination to verify the account.
+Prepare the complete plain-text post before calling publish_linkedin_post(text, reason).
+Call that tool alone in a tool-call turn. The tool shows the exact text and destination
+for approval, then submits that unchanged text through Buffer only if approved.
+The supplied company dataset is fictional: posts based on it must clearly say this
+is a fictional prototype/exercise and must not present those facts as real Heuro claims.
+Explain evidence outside the post unless the user wants references in the public text.
+Never approve yourself. Never retry publication after rejection, failure, or unknown
+status in the same request. Return to the user and explain what happened.
+Only status 'published' confirms a live post; preserve its exact text and returned URL.
+'submitted' means Buffer accepted it but publication is not confirmed. 'unknown' means
+check Buffer/LinkedIn before another attempt. 'not_approved' means nothing was sent.
+For stale_review, ask for a fresh approval. Never invent a URL or report success merely
+because approval was submitted. You cannot generate images or update sales records.
 """),
         SystemMessage(content=f"Marketing plan: {state['marketing_plan']}"),
         *state["messages"],
@@ -124,4 +145,5 @@ builder.add_conditional_edges("worker", marketing_tool_router, {
 builder.add_edge("tools", "worker")
 builder.add_edge("finalizer", END)
 
+# Inherits the parent checkpointer so a LinkedIn approval can pause and resume.
 marketing_graph = builder.compile()

@@ -44,6 +44,7 @@ marketing:
 - Draft or revise positioning, landing-page headlines, copy, and claims.
 - Match claims to supporting evidence and flag unsupported promises.
 - Prepare claim-support tables and handle marketing requests such as AG-02.
+- Draft LinkedIn posts and request publication through a human approval tool.
 
 ROUTING RULES
 - Select the smallest set of agents needed for the requested work, each only once.

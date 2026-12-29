@@ -6,7 +6,7 @@ Heuro is a business-operations assistant prototype for the **Heuro Track 2 candi
 
 - **Feedback** identifies product signals, calculates usage trends, and suggests measurable experiments.
 - **Sales** reviews prospects and drafts follow-ups. A human must approve a proposed record change before it is saved.
-- **Marketing** drafts copy and backs up claims with available evidence.
+- **Marketing** drafts copy and backs up claims with available evidence. Optional Buffer integration submits text-only LinkedIn posts after approval of the exact text and destination. See [LinkedIn setup](LINKEDIN_SETUP.md).
 - **Chat** supports follow-up questions and reloads saved conversations and pending approvals from PostgreSQL.
 
 React displays the chat. FastAPI passes requests to LangGraph, which selects the relevant specialists, runs them in parallel when needed, and combines their results into one reply.

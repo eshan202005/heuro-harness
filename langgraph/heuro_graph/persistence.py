@@ -24,5 +24,12 @@ def open_postgres_checkpointer():
                 stage TEXT NOT NULL
             )
         ''')
+        # Publishing receipts prevent replaying an external post after a graph restart.
+        checkpointer.conn.execute('''
+            CREATE TABLE IF NOT EXISTS heuro_linkedin_publications (
+                publication_id TEXT PRIMARY KEY,
+                result JSONB NOT NULL
+            )
+        ''')
         # Keep the connection open while the API uses it. The with block closes it afterward.
         yield checkpointer

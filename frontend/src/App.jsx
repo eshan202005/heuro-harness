@@ -183,7 +183,7 @@ export default function App() {
           })}
         </div>
         <p className="workspace-review-note">
-          <Check size={13} aria-hidden="true"/> Sales record changes require approval.
+          <Check size={13} aria-hidden="true"/> Sales changes and LinkedIn publishing require approval.
         </p>
       </section> : <>
         <div className="chat-intro flex flex-wrap items-center justify-between gap-2"><span className="eyebrow"><span/>YOUR WORKSPACE</span><span>Fictional records · Live agents</span></div>

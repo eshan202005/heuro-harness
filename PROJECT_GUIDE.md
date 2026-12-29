@@ -65,7 +65,7 @@ Run the automated graph checks from `langgraph/`:
 python -B -m unittest discover -s tests -v
 ```
 
-The 18 automated tests use mocked model responses and real fixture tools. The local prototype has also been checked against PostgreSQL for history and approval recovery, and manually through the browser for a live Feedback reply and a rejected Sales update. Those checks cover the workflow. A broader set of live cases is still needed to measure model quality.
+The 29 automated tests use mocked model responses and real fixture tools. The local prototype has also been checked against PostgreSQL for history and approval recovery, and manually through the browser for a live Feedback reply and a rejected Sales update. Those checks cover the workflow. A broader set of live cases is still needed to measure model quality.
 
 ## 5. What remains
 
@@ -74,3 +74,9 @@ The 18 automated tests use mocked model responses and real fixture tools. The lo
 3. **Evaluations.** First build a small dataset of known prompts and expected behaviors. Check routing, evidence accuracy, and approval handling before sharing the demo. Use online evaluators to review selected traces from actual demo traffic once those runs exist. See [LangSmith evaluation types](https://docs.langchain.com/langsmith/evaluation-types).
 
 The project is ready for local demonstration. Streaming remains optional based on how the deployed demo feels.
+
+## LinkedIn publishing
+
+Marketing now binds `read_linkedin_destination` and `publish_linkedin_post` alongside its evidence readers. The publishing tool pauses with the complete post and verified destination; FastAPI resumes it using the saved proposal after the user clicks Approve or Reject. PostgreSQL stores publication receipts to avoid automatically resending the same post in the same thread. Buffer may confirm acceptance before delivery, so the reply preserves submitted versus published status.
+
+See [LINKEDIN_SETUP.md](LINKEDIN_SETUP.md) for credentials, the account/channel queries, result statuses, and live testing. Eleven additional mocked tests cover the publishing flow and FastAPI resume. They do not establish live Buffer connectivity or LLM claim quality.

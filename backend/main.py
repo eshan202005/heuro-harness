@@ -145,7 +145,8 @@ def review_change(thread_id: UUID, body: ReviewRequest):
             raise HTTPException(409, "This review is no longer pending.")
 
         # Pass back the original preview so the tool can catch an outdated approval.
-        decision = {"approved": body.approved, "before": review.value.get("before")}
+        decision = {"approved": body.approved, "before": review.value.get("before"),
+                    "proposal": review.value}
         result = graph.invoke(Command(resume={review.id: decision}), config)
         pending = result.get("__interrupt__", ())
 

@@ -370,3 +370,5 @@ details[open] > summary > svg { transform: rotate(180deg); }
 
 .review-reason { color: #b6cad7; font-size: 13px; line-height: 1.6; margin-top: 8px; }
 .review-approve:disabled, .review-reject:disabled { opacity: .55; }
+
+.linkedin-post-preview { white-space: pre-wrap; overflow-wrap: anywhere; margin: 16px 0; padding: 18px; border: 1px solid #3a5262; border-radius: 8px; background: #0b1625; color: #dce5ee; font-size: 15px; line-height: 1.75; }
