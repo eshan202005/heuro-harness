@@ -24,6 +24,9 @@ tools = importlib.import_module("heuro_graph.tools")
 
 class SalesGraphTests(unittest.TestCase):
     def setUp(self):
+        database = patch.dict(os.environ, {"CHECKPOINT_DATABASE_URL": ""})
+        database.start()
+        self.addCleanup(database.stop)
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.working = Path(self.temp.name) / "sales_pipeline.csv"

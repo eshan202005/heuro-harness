@@ -43,4 +43,4 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render and Vercel setup and how check
 
 [PROJECT_GUIDE.md](PROJECT_GUIDE.md) explains the code, the request and approval flow, and how to verify the prototype. For component-specific setup, see [Frontend](frontend/README.md), [API](backend/README.md), and [LangGraph](langgraph/README.md).
 
-**Status:** The local prototype works. The next milestone is a private online demo with hosted PostgreSQL, access controls, and storage for approved Sales changes. LangSmith tracing and evaluations are the next steps for measuring and improving quality.
+**Status:** The local prototype works. The next milestone is a private online demo with hosted PostgreSQL for checkpoints and approved Sales changes, plus access controls. LangSmith tracing and evaluations are the next steps for measuring and improving quality.

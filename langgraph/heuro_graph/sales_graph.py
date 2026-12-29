@@ -73,7 +73,8 @@ Only request update_sales_record when a record change is part of the user's task
 Read the current record first and explain the reason for the proposed change.
 Call that update tool alone in a tool-call turn, after gathering the evidence.
 The tool pauses for human review. Do not approve yourself or claim a change was
-saved before the tool returns status 'updated'. If rejected, say it was not saved.
+saved before the tool returns status 'updated'. If rejected, say it was not saved. If the tool returns stale_review, explain that
+the record changed after the preview and ask the user to request a fresh review.
 Approval of a record update does not approve sending the follow-up.
 
 Store every tool call in your response and continue after reading tool results.

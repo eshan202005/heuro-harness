@@ -16,5 +16,13 @@ def open_postgres_checkpointer():
     with PostgresSaver.from_conn_string(database_url) as checkpointer:
         # Create or update the tables where LangGraph saves thread state.
         checkpointer.setup()
+        # Approved Sales values live beside the checkpoints in their own table.
+        checkpointer.conn.execute('''
+            CREATE TABLE IF NOT EXISTS heuro_sales_updates (
+                lead_id TEXT PRIMARY KEY,
+                next_action TEXT NOT NULL,
+                stage TEXT NOT NULL
+            )
+        ''')
         # Keep the connection open while the API uses it. The with block closes it afterward.
         yield checkpointer

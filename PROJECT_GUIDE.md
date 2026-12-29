@@ -44,10 +44,10 @@ The browser keeps one **thread ID** per active chat. The **interrupt ID** identi
 
 1. A request to update a Sales record sends the worker to `update_sales_record` in [tools.py](langgraph/heuro_graph/tools.py).
 2. The tool prepares the before and after values and pauses. PostgreSQL saves the run’s progress. FastAPI returns the proposal, and React shows **Approve** and **Reject**.
-3. A second request returns the decision to the same paused run. **Approve** saves the update to `runtime/sales_pipeline.csv`. **Reject** skips the write and returns `not_approved` to the worker.
+3. A second request returns the decision to the same paused run. **Approve** saves the update in PostgreSQL and returns a downloadable CSV when the run finishes. **Reject** skips the write and returns `not_approved` to the worker.
 4. Sales can finish independent work, such as a draft. The main graph combines the completed specialist results into the final answer. Drafts stay in the chat.
 
-PostgreSQL stores conversation and workflow checkpoints. The Sales working CSV stores approved record changes. The original fixtures stay unchanged.
+PostgreSQL stores checkpoints and approved Sales changes in separate tables. The Sales tool reads the original fixture and applies the saved changes on top. The original fixtures stay unchanged.
 
 ## 4. Verify the prototype
 
@@ -69,7 +69,7 @@ The 18 automated tests use mocked model responses and real fixture tools. The lo
 
 ## 5. What remains
 
-1. **Private deployment.** Serve React and FastAPI on a hosted service, connect hosted PostgreSQL, and restrict access to the demo and its review actions. Give the Sales working CSV persistent storage or move approved Sales updates into PostgreSQL.
+1. **Private deployment.** Serve React and FastAPI on a hosted service, connect hosted PostgreSQL, and restrict access to the demo and its review actions. Keep approved Sales updates in the hosted database.
 2. **Tracing.** Enable LangSmith for the demo environment and check a normal request and an approval/resume request. Use the trace to inspect routing, tool calls, timing, and the final reply.
 3. **Evaluations.** First build a small dataset of known prompts and expected behaviors. Check routing, evidence accuracy, and approval handling before sharing the demo. Use online evaluators to review selected traces from actual demo traffic once those runs exist. See [LangSmith evaluation types](https://docs.langchain.com/langsmith/evaluation-types).
 

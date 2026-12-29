@@ -19,7 +19,7 @@ Open the URL that Vite prints. Vite forwards `/api` to the local API. No model k
 - `src/services/api.js` calls the three FastAPI endpoints using the same thread ID.
 - `src/hooks/useSession.js` remembers the active thread ID in the browser. FastAPI loads the chat and pending reviews from PostgreSQL.
 - `src/components/Message.jsx` displays user messages and assistant Markdown, including tables.
-- `src/components/ReviewCard.jsx` displays the proposed change and sends an approval or rejection through the API. A resolved card stays visible in the current page session.
+- `src/components/ReviewCard.jsx` displays the proposed change and sends an approval or rejection through the API. A resolved card stays visible in the current page session. A successful update adds a Download updated sales pipeline button under the finished answer.
 - `src/components/Composer.jsx` handles the input. Enter sends and Shift+Enter adds a line break.
 - The snow switch remembers your preference. You can brush snow with the pointer or clear the pile using the Brush snow button.
 

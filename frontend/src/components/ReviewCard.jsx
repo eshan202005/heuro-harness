@@ -16,7 +16,7 @@ export default function ReviewCard({ review, onDecision, disabled = false }) {
     {resolved
       ? <div className={`review-result ${approved ? '' : 'rejected'}`} role="status">
           {approved ? <Check size={14}/> : <X size={14}/>}
-          {approved ? 'Approved' : 'Rejected · Change skipped'}
+          {approved ? 'Approval submitted' : 'Rejected · Change skipped'}
         </div>
       : <div className="flex flex-wrap items-center gap-3">
           <button className="review-approve" disabled={disabled} onClick={() => onDecision(true)}>

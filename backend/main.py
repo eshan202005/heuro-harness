@@ -1,3 +1,4 @@
+import json
 import os
 from hmac import compare_digest
 from contextlib import asynccontextmanager
@@ -6,11 +7,12 @@ from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Command
 from pydantic import BaseModel, StrictBool
 
 from heuro_graph.main_graph import open_postgres_graph
+from heuro_graph.tools import export_sales_pipeline
 
 
 # Open the graph once when FastAPI starts. Every request uses this same graph.
@@ -75,7 +77,7 @@ def thread_config(thread_id: UUID):
 
 
 # Give React one shape to display whether the graph finished or paused.
-def chat_response(thread_id: UUID, state, reviews):
+def chat_response(thread_id: UUID, state, reviews, attachments=()):
     # Map graph messages to the user and assistant bubbles React understands.
     roles = {"human": "user", "ai": "assistant"}
     messages = [
@@ -86,11 +88,32 @@ def chat_response(thread_id: UUID, state, reviews):
     return {
         "thread_id": str(thread_id),
         "messages": messages,
+        "attachments": list(attachments),
         # Each waiting proposal gives React the card details and the ID to send back.
         "pending_reviews": [
             {"interrupt_id": review.id, "proposal": review.value} for review in reviews
         ],
     }
+
+
+def saved_sales_change(previous, result):
+    # Only a tool result added during this run can trigger a download.
+    prior_ids = {message.id for message in previous.get("sales_history", [])}
+    for message in result.get("sales_history", []):
+        if (
+            not isinstance(message, ToolMessage)
+            or message.name != "update_sales_record"
+            or message.id in prior_ids
+            or message.status == "error"
+        ):
+            continue
+        try:
+            payload = json.loads(message.text)
+        except ValueError:
+            continue
+        if isinstance(payload, dict) and payload.get("status") == "updated":
+            return True
+    return False
 
 
 # Reload a saved chat and any pending review. This route reads state without running agents.
@@ -125,15 +148,22 @@ def send_message(thread_id: UUID, body: ChatRequest):
 def review_change(thread_id: UUID, body: ReviewRequest):
     graph = app.state.graph
     config = thread_config(thread_id)
-    # Send the choice to the specific paused tool call. False skips that change.
-    decision = Command(resume={body.interrupt_id: body.approved})
-
     with graph_lock:
-        # Check that the proposal still needs a decision while holding the lock.
-        pending = graph.get_state(config).interrupts
-        if body.interrupt_id not in {review.id for review in pending}:
+        saved = graph.get_state(config)
+        review = next((item for item in saved.interrupts if item.id == body.interrupt_id), None)
+        if review is None:
             raise HTTPException(409, "This review is no longer pending.")
-        # Continue the saved run. Sales can still call other tools or finish the answer.
-        result = graph.invoke(decision, config)
 
-    return chat_response(thread_id, result, result.get("__interrupt__", ()))
+        # Pass back the original preview so the tool can catch an outdated approval.
+        decision = {"approved": body.approved, "before": review.value.get("before")}
+        result = graph.invoke(Command(resume={review.id: decision}), config)
+        pending = result.get("__interrupt__", ())
+
+        attachments = []
+        if not pending and saved_sales_change(saved.values, result):
+            attachments.append({
+                "filename": "updated-sales-pipeline.csv",
+                "content": export_sales_pipeline(),
+            })
+
+    return chat_response(thread_id, result, pending, attachments)

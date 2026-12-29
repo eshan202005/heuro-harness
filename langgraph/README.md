@@ -44,11 +44,11 @@ Every tool is in `heuro_graph/tools.py`. Each graph imports its own subset; no s
 | `read_usage` | Weekly usage rows |
 | `read_company_facts` | Product facts and unverified claims; shared by Feedback and Sales |
 | `calculate_usage_trends` | First-to-last CSV row changes, including percentages |
-| `read_sales_pipeline` | Prospects, reading the approved working copy when present |
+| `read_sales_pipeline` | Prospects, applying approved PostgreSQL changes when configured |
 | `read_agent_requests` | Saved task descriptions and linked IDs |
 | `update_sales_record` | Reviewed next-action and optional stage changes |
 
-Source data is in root `files/`. Approved record changes are saved to ignored `runtime/sales_pipeline.csv`; original fixture files stay unchanged.
+Source data is in root `files/`. Approved changes are saved in `heuro_sales_updates` when PostgreSQL is configured. Standalone runs without a database use the ignored working CSV.
 
 ## Human approval in one tool
 
@@ -70,7 +70,7 @@ with open_postgres_graph() as graph:
     state = graph.get_state(config)
 ```
 
-The exported `main_graph` uses in-memory checkpoints for local tests and examples. Approved Sales changes still use the working CSV.
+The exported `main_graph` uses in-memory checkpoints for local tests and examples. Without a database URL, standalone Sales changes use a working CSV.
 
 ## Configuration and tests
 

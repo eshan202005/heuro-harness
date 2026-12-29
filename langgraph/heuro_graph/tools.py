@@ -1,12 +1,15 @@
 import csv
 import json
 import os
+from io import StringIO
 from pathlib import Path
+
+import psycopg
 
 from langchain_core.tools import tool
 from langgraph.types import interrupt
 
-# The supplied fixture data lives in files/. Approved Sales changes go to a working copy in runtime/.
+# The original fixture stays in files/. Local runs without PostgreSQL can use a working CSV.
 FILES_DIR = Path(__file__).resolve().parents[2] / "files"
 WORKING_PIPELINE = Path(
     os.getenv("HEURO_SALES_PATH") or FILES_DIR.parent / "runtime" / "sales_pipeline.csv"
@@ -72,19 +75,44 @@ def read_agent_requests() -> dict:
     return json.loads((FILES_DIR / "agent_requests.json").read_text(encoding="utf-8"))
 
 
+def sales_rows() -> list[dict]:
+    database_url = os.getenv("CHECKPOINT_DATABASE_URL")
+    path = FILES_DIR / "sales_pipeline.csv"
+    if not database_url and WORKING_PIPELINE.exists():
+        path = WORKING_PIPELINE
+    with path.open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+
+    if database_url:
+        # Every chat gets the same current pipeline by applying saved changes to the fixture.
+        with psycopg.connect(database_url) as conn:
+            saved = conn.execute("SELECT lead_id, next_action, stage FROM heuro_sales_updates")
+            changes = {lead: (action, stage) for lead, action, stage in saved}
+        for row in rows:
+            if row["lead_id"] in changes:
+                row["next_action"], row["stage"] = changes[row["lead_id"]]
+    return rows
+
+
+def export_sales_pipeline() -> str:
+    rows = sales_rows()
+    file = StringIO(newline="")
+    writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+    writer.writeheader()
+    writer.writerows(rows)
+    return file.getvalue()
+
+
 @tool
 def read_sales_pipeline() -> list[dict]:
-    """Read all prospects, including lead IDs, stages, evidence, next actions, and approval requirements. Uses the working copy after approved updates."""
-    # Use the saved working copy when one exists. Otherwise, start from the original fixture.
-    path = WORKING_PIPELINE if WORKING_PIPELINE.exists() else FILES_DIR / "sales_pipeline.csv"
-    with path.open(encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
+    """Read the current prospects with lead IDs, stages, evidence, next actions, and approval requirements."""
+    return sales_rows()
 
 
 @tool
 def update_sales_record(lead_id: str, next_action: str, reason: str, stage: str = "") -> dict:
-    """Propose a next-action change and optional stage change for one prospect. Pauses for human approval before saving a local working copy. Does not send messages or record a demo, pilot, or sale as completed without evidence."""
-    rows = read_sales_pipeline.invoke({})
+    """Propose a next-action change and optional stage change for one prospect. Pauses for human approval before saving the change. Does not send messages or record a demo, pilot, or sale as completed without evidence."""
+    rows = sales_rows()
     # Find the one lead the worker wants to change.
     current = next((row for row in rows if row["lead_id"] == lead_id), None)
     if current is None:
@@ -105,10 +133,36 @@ def update_sales_record(lead_id: str, next_action: str, reason: str, stage: str 
         "after": proposed,
     })
     # On resume, interrupt gives us the human’s choice. Reject returns to Sales without writing.
-    if approved is not True:
+    choice = approved if isinstance(approved, dict) else {"approved": approved}
+    if choice["approved"] is not True:
         return {"status": "not_approved", "lead_id": lead_id}
 
-    # Approval saves only the proposed lead change in the working CSV. Keep the original fixture intact.
+    # An older approval card must not overwrite a newer change to the same lead.
+    reviewed = choice.get("before") or current
+    stale = {"status": "stale_review", "lead_id": lead_id}
+    if reviewed != current:
+        return stale
+
+    database_url = os.getenv("CHECKPOINT_DATABASE_URL")
+    if database_url:
+        with psycopg.connect(database_url) as conn:
+            # Serialize writes to this lead until the transaction commits.
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("heuro-sales:" + lead_id,))
+            saved = conn.execute(
+                "SELECT next_action, stage FROM heuro_sales_updates WHERE lead_id = %s",
+                (lead_id,),
+            ).fetchone()
+            if saved is not None and saved != (reviewed["next_action"], reviewed["stage"]):
+                return stale
+            conn.execute("""
+                INSERT INTO heuro_sales_updates (lead_id, next_action, stage)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (lead_id) DO UPDATE
+                SET next_action = EXCLUDED.next_action, stage = EXCLUDED.stage
+            """, (lead_id, proposed["next_action"], proposed["stage"]))
+        return {"status": "updated", "record": proposed}
+
+    # Standalone runs without PostgreSQL keep their local working CSV.
     updated_rows = [proposed if row["lead_id"] == lead_id else row for row in rows]
     WORKING_PIPELINE.parent.mkdir(parents=True, exist_ok=True)
     with WORKING_PIPELINE.open("w", encoding="utf-8", newline="") as file:

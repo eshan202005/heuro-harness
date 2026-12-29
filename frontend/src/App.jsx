@@ -25,6 +25,7 @@ export default function App() {
   const [snow, setSnow] = useState(() => { try { return localStorage.getItem('heuro.snow') !== 'off'; } catch { return true; } });
   const [thread, setThread] = useState({ messages: [], pending_reviews: [] });
   const [finishedReviews, setFinishedReviews] = useState([]);
+  const [downloads, setDownloads] = useState({});
   const [activity, setActivity] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -93,6 +94,7 @@ export default function App() {
     setLoading(true);
     setThread({ messages: [], pending_reviews: [] });
     setFinishedReviews([]);
+    setDownloads({});
     setSession(freshSession());
     setInput('');
     setShowStarted(true);
@@ -129,6 +131,10 @@ export default function App() {
     try {
       const updated = await submitReview(session.id, review.interrupt_id, approved);
       setThread(updated);
+      if (updated.attachments?.length) {
+        // Keep the CSV beside this reply while the current chat is open.
+        setDownloads(previous => ({ ...previous, [updated.messages.length - 1]: updated.attachments }));
+      }
       setFinishedReviews(previous => [
         ...previous,
         { ...review, approved, afterMessage: thread.messages.length - 1 },
@@ -201,7 +207,7 @@ export default function App() {
         <div className="chat-intro flex flex-wrap items-center justify-between gap-2"><span className="eyebrow"><span/>YOUR WORKSPACE</span><span>Fictional records · Live agents</span></div>
         <section className="conversation" aria-label="Conversation" aria-busy={busy}>
           {thread.messages.map((message, index) => <div key={index}>
-            <Message message={message}/>
+            <Message message={message} attachments={downloads[index]}/>
             {finishedReviews.filter(review => review.afterMessage === index).map(review =>
               <ReviewCard key={review.interrupt_id} review={review}/>)}
           </div>)}
