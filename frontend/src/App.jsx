@@ -18,7 +18,7 @@ const suggestions = [
 const taskIcons = [MessageSquareText, Mail, Megaphone];
 
 export default function App() {
-  const [session, setSession, storageError] = useSession();
+  const [session, setSession] = useSession();
   const [input, setInput] = useState('');
   const [snow, setSnow] = useState(() => { try { return localStorage.getItem('heuro.snow') !== 'off'; } catch { return true; } });
   const [thread, setThread] = useState({ messages: [], pending_reviews: [] });
@@ -37,7 +37,7 @@ export default function App() {
   const busy = loading || !!activity;
   const canSend = !busy && !needsReview && !error;
 
-  // The browser remembers the thread ID. The server restores its chat and approvals.
+  // Use this page's thread ID to load or retry its saved chat and approvals.
   useEffect(() => {
     const request = new AbortController();
     setLoading(true);
@@ -209,7 +209,6 @@ export default function App() {
           </div>
         </div>
       </>}
-      {storageError && <p role="alert" className="storage-warning">Browser storage is unavailable. This session may not survive a refresh.</p>}
     </main>
     {snow && !hasMessages && <Snowbank/>}
   </div>;

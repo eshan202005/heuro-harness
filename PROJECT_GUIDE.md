@@ -20,7 +20,7 @@ PostgreSQL saves the conversation and any pending approval.
 |---|---|
 | [frontend/src/App.jsx](frontend/src/App.jsx) | Shows messages, loading, and review cards. |
 | [frontend/src/services/api.js](frontend/src/services/api.js) | Sends chat, reload, and review requests to FastAPI. |
-| [frontend/src/hooks/useSession.js](frontend/src/hooks/useSession.js) | Keeps the current thread ID in the browser. **New session** creates a new ID. |
+| [frontend/src/hooks/useSession.js](frontend/src/hooks/useSession.js) | Keeps the current thread ID in React memory. Opening, refreshing, or choosing **New session** starts a fresh chat. |
 | [backend/main.py](backend/main.py) | Opens the graph and exposes the three API endpoints. |
 | [langgraph/heuro_graph/main_graph.py](langgraph/heuro_graph/main_graph.py) | Routes to the specialists and combines their answers. |
 | [langgraph/heuro_graph/supervisor.py](langgraph/heuro_graph/supervisor.py) | Chooses the specialists for the current request. |
@@ -40,7 +40,7 @@ The tools read the local CSV, Markdown, and JSON fixtures directly. Feedback use
 | `GET /threads/{thread_id}` | The thread ID in the URL. | Saved messages and pending reviews. The graph does no new model work. |
 | `POST /threads/{thread_id}/reviews` | `{"interrupt_id":"the-proposal-id","approved":false}` | The chat after the graph continues, plus any new pending review. |
 
-The browser keeps one **thread ID** per active chat. The **interrupt ID** identifies a specific proposal within that chat.
+The page keeps one **thread ID** per active chat in React memory. Opening or refreshing the app creates a new ID and shows the welcome screen; saved chats are not automatically reopened. PostgreSQL checkpoints still preserve context and pending reviews for the active thread. The **interrupt ID** identifies a specific proposal within that chat.
 
 1. A request to update a Sales record sends the worker to `update_sales_record` in [tools.py](langgraph/heuro_graph/tools.py).
 2. The tool prepares the before and after values and pauses. PostgreSQL saves the run’s progress. FastAPI returns the proposal, and React shows **Approve** and **Reject**.
@@ -56,7 +56,7 @@ PostgreSQL stores checkpoints and approved Sales changes in separate tables. The
 | “Analyze the feedback and usage. Suggest a priority and a measurable experiment.” | A Feedback answer with evidence references, usage changes, and a testable proposal. |
 | “For AG-02, draft the requested landing-page copy and show the evidence for the claim.” | A Marketing draft grounded in the company facts and linked evidence. |
 | “Use the Sales update tool to change L-02’s next action to ‘Founder to review the synthetic demo outline.’ Keep its stage unchanged.” | A pending review card. Rejecting it keeps the record unchanged. |
-| Refresh while a review is pending. | The chat and pending review reload using the same thread ID. |
+| Open or refresh the app. | A fresh chat opens on the welcome screen. Existing server checkpoints are retained, but the UI does not restore them. Finish pending reviews before refreshing. |
 | “Summarize the product feedback and draft a synthetic-demo follow-up for L-02.” | The main graph combines Feedback and Sales results into one reply. |
 
 Run the automated graph checks from `langgraph/`:
