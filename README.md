@@ -1,21 +1,76 @@
 # Heuro Operations Harness
 
-Heuro is a business-operations assistant prototype for the **Heuro Track 2 candidate challenge**, with **Marketing** as the selected specialty. It also analyzes customer feedback and usage, drafts sales follow-ups, and proposes Sales record updates for human review. It works with the supplied fictional dataset.
+A prototype for the **Heuro Track 2 candidate challenge**, with Marketing as the chosen specialty. It helps the founder and internal team analyze customer feedback, prepare sales follow-ups, and draft marketing copy from company records. When a request would change a sales record or publish to LinkedIn, the app shows the proposed action and asks for approval.
 
-## What works locally
+[Open the live demo](https://heuro-harness.vercel.app/) · [API health endpoint](https://heuro-harness.onrender.com/health)
 
-- **Feedback** identifies product signals, calculates usage trends, and suggests measurable experiments.
-- **Sales** reviews prospects and drafts follow-ups. A human must approve a proposed record change before it is saved.
-- **Marketing** drafts copy and backs up claims with available evidence. Optional Buffer integration submits text-only LinkedIn posts after approval of the exact text and destination. See [LinkedIn setup](LINKEDIN_SETUP.md).
-- **Chat** supports follow-up questions and checkpointed approvals. Opening or refreshing the app starts a fresh chat; the active chat keeps its context in PostgreSQL.
+The challenge records are fictional. The LinkedIn integration can publish a real post to the connected account after approval.
 
-React displays the chat. FastAPI passes requests to LangGraph, which selects the relevant specialists, runs them in parallel when needed, and combines their results into one reply.
+## Try the demo
+
+| Goal | Example request |
+| --- | --- |
+| Analyze feedback | “Compare W1 and W4 usage, explain the main feedback themes, and suggest one measurable experiment.” |
+| Prepare a sales follow-up | “Draft a follow-up for L-02 about a demo using synthetic data.” |
+| Draft marketing copy | “Write a landing-page headline and one claim supported by the company facts. Include the source and its limits.” |
+| See the agents work together | “Analyze usage, draft a follow-up for L-02, and write a marketing headline backed by company facts.” |
+| Inspect an approval | “Propose a new next action for L-02 and keep the stage unchanged.” Choose **Reject** to skip the update. |
+| Preview a LinkedIn post | “Draft a short LinkedIn post about this fictional prototype and show it for approval before publishing.” Choose **Reject** to skip publication. |
+
+## How a request works
+
+1. React sends the request and a thread ID to FastAPI.
+2. The LangGraph supervisor selects Feedback, Sales, Marketing, or a combination. Independent specialists can run in parallel.
+3. Each selected specialist makes a short plan. Its worker calls tools, reads the results, and drafts its answer. A finalizer stores that answer.
+4. If a tool requests approval, LangGraph pauses and PostgreSQL saves the pending state. FastAPI returns a review card and later resumes the same thread with the user's decision.
+5. The combining node writes one reply from the specialist results. FastAPI returns that reply to React, along with a CSV download when a sales update succeeds.
+
+```text
+React (Vercel) ↔ FastAPI (Render) ↔ LangGraph
+                                        ├─ OpenAI for model calls
+                                        ├─ Python tools for fixture records
+                                        ├─ Neon PostgreSQL for saved state
+                                        ├─ Buffer for approved LinkedIn posts
+                                        └─ LangSmith for tracing
+```
+
+| Specialist | Tools and outputs |
+| --- | --- |
+| **Feedback** | Reads feedback, weekly usage, and company facts. Python calculates usage changes. The agent recommends a product priority and an experiment. |
+| **Sales** | Reads the pipeline, linked requests, and relevant feedback or company facts. It drafts follow-ups and previews changes to the pipeline. |
+| **Marketing** | Reads company facts, feedback, and linked requests. It drafts copy, checks the configured LinkedIn destination, and can submit an approved post through Buffer. |
+
+Agents read the fixture files directly. The prompts ask them to cite evidence and distinguish demonstrations, proposed features, and unverified claims.
+
+## Data and persistence
+
+| Files in `files/` | Contents |
+| --- | --- |
+| `feedback.csv` | Customer observations, source records, themes, and evidence status. |
+| `usage.csv` | Weekly counts for invited sessions, shortlist uploads, parcel reviews, evidence opens, and exports. |
+| `sales_pipeline.csv` | Prospects, pipeline stages, next actions, and approval requirements. |
+| `agent_requests.json` | Sample internal tasks and the record IDs they refer to. |
+| `company_facts.md` | Dated product evidence, company information, and claims with known gaps. |
+| `funding_pipeline.csv`, `grant_notice_G-01.md`, `grant_form_template.json`, `investor_update_template.json` | Grant and investor material supplied with the challenge. Those workflows are outside this prototype's scope. |
+
+PostgreSQL saves conversation checkpoints, pending approvals, approved sales changes, and LinkedIn publication receipts. Sales reads apply approved changes over the original fixture. Opening or refreshing the app starts a fresh chat. The active chat keeps its context as you send follow-up messages, and approved sales changes remain visible in new chats.
+
+## FastAPI endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /threads/{thread_id}/messages` | Accepts `{"message": "..."}` and returns a reply or a pending approval. |
+| `GET /threads/{thread_id}` | Loads saved messages and pending approvals for a known thread. |
+| `POST /threads/{thread_id}/reviews` | Accepts `{"interrupt_id": "...", "approved": true}` or a false decision and resumes the paused workflow. |
+| `GET /health` | Checks basic HTTP availability. |
+
+The graph and tools are in [langgraph/heuro_graph](langgraph/heuro_graph). The HTTP endpoints are in [backend/main.py](backend/main.py), and the chat interface is in [frontend/src](frontend/src).
 
 ## Run locally
 
-You need Python 3.11+, Node.js 22.12+, a PostgreSQL database, and an OpenAI key with access to the model configured in the graph. Copy `.env.example` to `.env` and set `OPENAI_API_KEY` and `CHECKPOINT_DATABASE_URL`. FastAPI creates the checkpoint tables on startup.
+Use Python 3.11+, Node.js 22.12+, PostgreSQL, and an OpenAI key with access to the configured model (`gpt-6-luna`). Copy [`.env.example`](.env.example) to `.env` at the repository root. Set `OPENAI_API_KEY` and `CHECKPOINT_DATABASE_URL`. FastAPI creates the checkpoint and application tables on startup.
 
-Start the API from the repository root:
+From the repository root, start the backend in one terminal.
 
 ```powershell
 cd backend
@@ -23,7 +78,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-In a second terminal, from the repository root:
+From the repository root, start the frontend in a second terminal.
 
 ```powershell
 cd frontend
@@ -31,16 +86,22 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. API documentation is available at [localhost:8000/docs](http://127.0.0.1:8000/docs).
+Open the URL Vite prints. Leave `VITE_HEURO_API_URL` unset locally to use the Vite proxy.
 
-Try **“Analyze the feedback and usage. Suggest a priority and a measurable experiment.”** For the approval flow, ask Heuro to update L-02’s next action using the Sales update tool, then choose **Reject** to keep the record unchanged.
+## Deploy and connect optional services
 
-## Deploy online
+| Service | Setup |
+| --- | --- |
+| **Neon** | Use a direct PostgreSQL connection string for `CHECKPOINT_DATABASE_URL`. |
+| **Render** | Use the repository root. Build with `cd backend && python -m pip install -r requirements.txt`. Start with `cd backend && python -m uvicorn main:app --host 0.0.0.0 --port "$PORT" --workers 1`. Use `/health` as the health check. Set `HEURO_FRONTEND_ORIGIN` to the exact Vercel origin and add backend secrets to Render's environment. |
+| **Vercel** | Use `frontend/` as the root, the Vite build, and `dist` as the output directory. Set `VITE_HEURO_API_URL` to the Render service's public HTTPS origin. |
+| **Buffer** | Connect a LinkedIn profile or page in Buffer. Get the API key, organization ID, and LinkedIn channel ID. Set `BUFFER_API_KEY`, `BUFFER_ORGANIZATION_ID`, and `BUFFER_LINKEDIN_CHANNEL_ID` in the backend environment. The [Buffer API Explorer](https://developers.buffer.com/explorer.html) can list organizations and their channels. |
+| **LangSmith** | Register the agent and set `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY`, `LANGSMITH_AGENT_ID`, and `LANGSMITH_AGENT_ENVIRONMENT` on the backend. |
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render and Vercel setup and how checkpointing works.
+The LinkedIn approval card shows the complete post and destination. The tool reports the difference between a submission accepted by Buffer and a confirmed publication. Check Buffer before retrying an unconfirmed outcome.
 
-## Project guide
+## Verification and scope
 
-[PROJECT_GUIDE.md](PROJECT_GUIDE.md) explains the code, the request and approval flow, and how to verify the prototype. For component-specific setup, see [Frontend](frontend/README.md), [API](backend/README.md), and [LangGraph](langgraph/README.md).
+A user-approved LinkedIn post was published during live testing. Production LangSmith traces showed all three specialists, tool calls, and the LinkedIn approval and resume steps. The workflow suite passed 29 checks before the test files were removed for this handoff. Those checks used mocked models and Buffer calls.
 
-**Status:** The local prototype works. The next milestone is an online demo with hosted PostgreSQL for checkpoints and approved Sales changes. The demo API is open and uses fictional data. LangSmith tracing and evaluations are the next steps for measuring and improving quality.
+The demo API is open and uses one shared publishing destination when Buffer is configured. Separate users and account ownership are outside the current scope. Finish any pending approvals before refreshing the page. LangSmith tracing is available. Scored evaluations for evidence accuracy, task completion, and tool usage are planned.
