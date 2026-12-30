@@ -19,7 +19,7 @@ from heuro_graph.tools import export_sales_pipeline
 async def lifespan(app: FastAPI):
     with open_postgres_graph() as graph:
         app.state.graph = graph
-        # Accept requests while the database connection is open. Shutdown exits the with block.
+        # Accept requests while the database pool is open. The pool closes on shutdown.
         yield
 
 
