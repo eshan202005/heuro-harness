@@ -4,7 +4,7 @@ A prototype for the **Heuro Track 2 candidate challenge**, with Marketing as the
 
 [Open the live demo](https://heuro-harness.vercel.app/) · [API health endpoint](https://heuro-harness.onrender.com/health)
 
-The challenge records are fictional. The LinkedIn integration can publish a real post to the connected account after approval.
+The challenge records are fictional. The hosted demo has a shared workspace. Use the read-only examples for a first look. Review cards can be rejected to show how the workflow resumes without approving a write or a real post.
 
 ## Try the demo
 
@@ -16,6 +16,12 @@ The challenge records are fictional. The LinkedIn integration can publish a real
 | See the agents work together | “Analyze usage, draft a follow-up for L-02, and write a marketing headline backed by company facts.” |
 | Inspect an approval | “Propose a new next action for L-02 and keep the stage unchanged.” Choose **Reject** to skip the update. |
 | Preview a LinkedIn post | “Draft a short LinkedIn post about this fictional prototype and show it for approval before publishing.” Choose **Reject** to skip publication. |
+
+For a short walkthrough, run the cross-agent request, open an approval card and choose **Reject**, then inspect a run in LangSmith. The report-exports example below is an easy trace to follow.
+
+> Compare W1 and W4 report exports using the usage records. Give me both counts and the percentage change, and cite the source.
+
+Expected result: 3 exports in W1, 1 in W4, a 66.7% decrease, and a `usage.csv` citation.
 
 ## How a request works
 
@@ -53,7 +59,7 @@ Agents read the fixture files directly. The prompts ask them to cite evidence an
 | `company_facts.md` | Dated product evidence, company information, and claims with known gaps. |
 | `funding_pipeline.csv`, `grant_notice_G-01.md`, `grant_form_template.json`, `investor_update_template.json` | Grant and investor material supplied with the challenge. Those workflows are outside this prototype's scope. |
 
-PostgreSQL saves conversation checkpoints, pending approvals, approved sales changes, and LinkedIn publication receipts. Sales reads apply approved changes over the original fixture. Opening or refreshing the app starts a fresh chat. The active chat keeps its context as you send follow-up messages, and approved sales changes remain visible in new chats.
+PostgreSQL saves conversation checkpoints, pending approvals, approved sales changes, and LinkedIn publication receipts. The checkpoint connection pool checks connections when LangGraph borrows them and replaces dropped ones. Sales reads apply approved changes over the original fixture. Opening or refreshing the app starts a fresh chat. The active chat keeps its context as you send follow-up messages, and approved sales changes remain visible in new chats.
 
 ## FastAPI endpoints
 
@@ -102,6 +108,6 @@ The LinkedIn approval card shows the complete post and destination. The tool rep
 
 ## Verification and scope
 
-A user-approved LinkedIn post was published during live testing. Production LangSmith traces showed all three specialists, tool calls, and the LinkedIn approval and resume steps. The workflow suite passed 29 checks before the test files were removed for this handoff. Those checks used mocked models and Buffer calls.
+A user-approved LinkedIn post was published in live testing. Production traces showed all three specialist workflows, their tools, and the LinkedIn approval and resume steps. The hosted report-exports example returned the expected counts, percentage change, and source after the checkpoint pool was deployed. A local check also verified that FastAPI could load a thread after an idle database connection was closed.
 
-The demo API is open and uses one shared publishing destination when Buffer is configured. Separate users and account ownership are outside the current scope. Finish any pending approvals before refreshing the page. LangSmith tracing is available. Scored evaluations for evidence accuracy, task completion, and tool usage are planned.
+The hosted demo uses an open API and one shared publishing destination. A review card records a decision for a pending action. Per-user accounts and permissions are outside this challenge prototype. For a standalone review with publishing disabled, leave the Buffer variables empty. Finish any pending approvals before refreshing the page.
